@@ -1,4 +1,5 @@
 import { landingFrench } from './landing.js';
+import { customerDebtFrench } from './customerDebt.js';
 import { clientTailoringFrench } from './clientTailoring.js';
 import { adminRecoveryFrench } from './adminRecovery.js';
 import { workerClientBatchFrench } from './workerClientBatch.js';
@@ -25,6 +26,7 @@ import { sfifaStockFrench } from "./sfifaStock.js";
 
 import { globalSearchFrench } from './globalSearch.js';
 export default {
+  customerDebt: customerDebtFrench,
   adminRecovery: adminRecoveryFrench,
   ownerDebts: ownerDebtsFrench,
   globalSearch: globalSearchFrench,

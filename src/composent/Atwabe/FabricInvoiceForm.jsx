@@ -1,3 +1,4 @@
+import CustomerDebtNotice from '../Clients/CustomerDebtNotice.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IoAddOutline, IoCloseOutline, IoTrashOutline } from 'react-icons/io5';
@@ -15,6 +16,7 @@ export default function FabricInvoiceForm({ fabrics, permissions, token, onClose
   const dialog = useRef(null), busyRef = useRef(false), request = useRef(null);
   const [lines, setLines] = useState([newLine()]), [mode, setMode] = useState('paid'), [paid, setPaid] = useState('0');
   const [invoiceDiscount, setInvoiceDiscount] = useState({ type: 'percent', value: '' });
+  const [paidClientId, setPaidClientId] = useState('');
   const [customerId, setCustomerId] = useState(''), [isNew, setIsNew] = useState(false), [customer, setCustomer] = useState({ name: '', phone: '', email: '' });
   const [clients, setClients] = useState([]), [accounts, setAccounts] = useState({ loading: true, rows: [] }), [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [pending, setPending] = useState(false);
@@ -90,9 +92,30 @@ export default function FabricInvoiceForm({ fabrics, permissions, token, onClose
         </div>
         {discountError && <p role="alert" className="fi-error">{fabricInvoiceError(new Error(discountError), t)}</p>}
       </section>}
-      <section className="fi-section"><h3>{t('fabricInvoices.payment')}</h3><div className="fi-mode-grid">{['paid', ...(permissions.creditSale && credit.addDebt ? ['credit'] : [])].map(value => <label key={value} className={mode === value ? 'is-selected' : ''}><input type="radio" name="fi-payment-mode" value={value} checked={mode === value} onChange={() => { setMode(value); setError(''); }} /><span><strong>{t('fabricInvoices.' + value + 'Mode')}</strong><small>{t('fabricInvoices.' + value + 'Hint')}</small></span></label>)}</div>
-        {mode === 'paid' ? <div className="fi-grid">{clients.length > 0 && field(t('fabricInvoices.savedClient'), 'fi-saved-client', <select id="fi-saved-client" defaultValue="" onChange={event => { const row = clients.find(row => row._id === event.target.value); setCustomer(current => ({ ...current, name: row?.name || '' })); }}><option value="">{t('fabricInvoices.optional')}</option>{clients.map(row => <option key={row._id} value={row._id}>{row.name}</option>)}</select>)}{field(t('fabricInvoices.name') + ' · ' + t('fabricInvoices.optional'), 'fi-client-name', <input id="fi-client-name" value={customer.name} maxLength={160} onChange={event => setCustomer(current => ({ ...current, name: event.target.value }))} />)}{field(t('fabricInvoices.phone') + ' · ' + t('fabricInvoices.optional'), 'fi-client-phone', <input id="fi-client-phone" value={customer.phone} maxLength={40} dir="ltr" onChange={event => setCustomer(current => ({ ...current, phone: event.target.value }))} />)}</div>
-          : <div className="fi-credit-fields">{credit.add && <button type="button" className="fi-secondary" onClick={() => setIsNew(value => !value)}>{t('fabricInvoices.' + (isNew ? 'existingCustomer' : 'newCustomer'))}</button>}{!isNew ? field(t('fabricInvoices.creditCustomer'), 'fi-credit-customer', <select id="fi-credit-customer" value={customerId} disabled={accounts.loading || accounts.error} onChange={event => setCustomerId(event.target.value)}><option value="">{t('fabricInvoices.chooseCustomer')}</option>{accounts.rows.map(row => <option key={row._id} value={row._id}>{row.name}{row.phone ? ' · ' + row.phone : ''}</option>)}</select>) : <div className="fi-grid">{['name', 'phone', 'email'].map(key => field(t('fabricInvoices.' + key) + (key === 'name' ? ' *' : ''), 'fi-new-' + key, <input key={key} id={'fi-new-' + key} value={customer[key]} maxLength={key === 'email' ? 254 : key === 'name' ? 160 : 40} onChange={event => setCustomer(current => ({ ...current, [key]: event.target.value }))} />))}</div>}{accounts.error && <p className="fi-error">{t('fabricInvoices.errors.customersFailed')} <button type="button" onClick={() => { setAccounts(current => ({ ...current, loading: true, error: false })); setAttempt(value => value + 1); }}>{t('fabrics.retry')}</button></p>}{field(t('fabricInvoices.initialPaid'), 'fi-paid', <input id="fi-paid" value={paid} disabled={!credit.payment} inputMode="decimal" maxLength={12} dir="ltr" onChange={event => setPaid(event.target.value)} />)}</div>}
+      <section className="fi-section"><h3>{t('fabricInvoices.payment')}</h3><div className="fi-mode-grid">{['paid', ...(permissions.creditSale && credit.addDebt ? ['credit'] : [])].map(value => <label key={value} className={mode === value ? 'is-selected' : ''}><input type="radio" name="fi-payment-mode" value={value} checked={mode === value} onChange={() => { setMode(value); setPaidClientId(''); setError(''); }} /><span><strong>{t('fabricInvoices.' + value + 'Mode')}</strong><small>{t('fabricInvoices.' + value + 'Hint')}</small></span></label>)}</div>
+        {mode === 'paid' ? <div className="fi-credit-fields">
+          {clients.length > 0 && <>
+            {field(t('fabricInvoices.savedClient'), 'fi-saved-client', <select id="fi-saved-client" value={paidClientId} onChange={event => {
+              const row = clients.find(row => row._id === event.target.value);
+              setPaidClientId(row?._id || '');
+              setCustomer(current => ({ ...current, name: row?.name || '', phone: row?.phone || '' }));
+            }}><option value="">{t('fabricInvoices.optional')}</option>{clients.map(row => <option key={row._id} value={row._id}>{row.name}</option>)}</select>)}
+            <CustomerDebtNotice id={paidClientId} token={token} />
+          </>}
+          <div className="fi-grid">
+            {field(t('fabricInvoices.name') + ' · ' + t('fabricInvoices.optional'), 'fi-client-name', <input id="fi-client-name" value={customer.name} maxLength={160} onChange={event => { setPaidClientId(''); setCustomer(current => ({ ...current, name: event.target.value })); }} />)}
+            {field(t('fabricInvoices.phone') + ' · ' + t('fabricInvoices.optional'), 'fi-client-phone', <input id="fi-client-phone" value={customer.phone} maxLength={40} dir="ltr" onChange={event => { setPaidClientId(''); setCustomer(current => ({ ...current, phone: event.target.value })); }} />)}
+          </div>
+        </div> : <div className="fi-credit-fields">
+          {credit.add && <button type="button" className="fi-secondary" onClick={() => setIsNew(value => !value)}>{t('fabricInvoices.' + (isNew ? 'existingCustomer' : 'newCustomer'))}</button>}
+          {!isNew ? <>
+            {field(t('fabricInvoices.creditCustomer'), 'fi-credit-customer', <select id="fi-credit-customer" value={customerId} disabled={accounts.loading || accounts.error} onChange={event => setCustomerId(event.target.value)}><option value="">{t('fabricInvoices.chooseCustomer')}</option>{accounts.rows.map(row => <option key={row._id} value={row._id}>{row.name}{row.phone ? ' · ' + row.phone : ''}</option>)}</select>)}
+            <CustomerDebtNotice kind="credit" id={customerId} token={token} />
+          </> : <div className="fi-grid">{['name', 'phone', 'email'].map(key => field(t('fabricInvoices.' + key) + (key === 'name' ? ' *' : ''), 'fi-new-' + key, <input key={key} id={'fi-new-' + key} value={customer[key]} maxLength={key === 'email' ? 254 : key === 'name' ? 160 : 40} onChange={event => setCustomer(current => ({ ...current, [key]: event.target.value }))} />))}</div>}
+          {accounts.error && <p className="fi-error">{t('fabricInvoices.errors.customersFailed')} <button type="button" onClick={() => { setAccounts(current => ({ ...current, loading: true, error: false })); setAttempt(value => value + 1); }}>{t('fabrics.retry')}</button></p>}
+          {field(t('fabricInvoices.initialPaid'), 'fi-paid', <input id="fi-paid" value={paid} disabled={!credit.payment} inputMode="decimal" maxLength={12} dir="ltr" onChange={event => setPaid(event.target.value)} />)}
+        </div>}
+
       </section>
       {totals && totals.discountAmount > 0 && <dl className="fi-discount-summary" aria-live="polite">{[['subtotal', totals.subtotal], ['lineDiscountAmount', totals.lineDiscountAmount], ['invoiceDiscountAmount', totals.invoiceDiscountAmount]].map(([key, value]) => <div key={key}><dt>{t('fabricInvoices.' + key)}</dt><dd data-invoice-discount-summary={key} data-value={value}><bdi>{key === 'subtotal' ? '' : '−'}{money(value)} {t('fesla.currency')}</bdi></dd></div>)}</dl>}
       {permissions.profits && <div className={'fi-profit-total' + (invoiceProfit < 0 ? ' is-loss' : '')} aria-live="polite"><div><strong>{t('fabricInvoices.invoiceProfit')}</strong><p>{t('fabricInvoices.profitHint')}</p></div><strong data-invoice-profit-total data-value={invoiceProfit ?? ''}><bdi>{invoiceProfit === null ? '—' : money(invoiceProfit) + ' ' + t('fesla.currency')}</bdi></strong></div>}

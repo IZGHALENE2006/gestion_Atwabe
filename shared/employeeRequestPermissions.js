@@ -1,4 +1,5 @@
 import { employeeModules, canEmployeeOperation, invoiceCreationOperation } from "./employeeOperations.js";
+import { canCheckCustomerDebt } from './customerDebt.js';
 
 // Selectors may read dependencies; mutations always require the owning operation.
 export function employeeCanRequest(user, method, rawPath, input) {
@@ -8,6 +9,7 @@ export function employeeCanRequest(user, method, rawPath, input) {
   const can = (module, operation) => canEmployeeOperation("Employe", user, module, operation);
   const any = (module, ...operations) => operations.some(operation => can(module, operation));
   if (path === "/search") return read;
+  if (path === '/customer-debt') return read && ['client', 'credit', 'order'].some(kind => canCheckCustomerDebt('Employe', user, kind));
   if (path === "/user/getme" || path === "/api/admin/updatepassword") return true;
   if (path.startsWith("/employe") || path.startsWith("/api/admin") || path.startsWith("/fournisseur")) return false;
   if (path.startsWith("/product")) {

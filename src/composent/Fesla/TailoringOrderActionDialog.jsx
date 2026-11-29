@@ -1,4 +1,5 @@
 import TailoringCreditChoice from "./TailoringCreditChoice.jsx";
+import CustomerDebtNotice from '../Clients/CustomerDebtNotice.jsx';
 import useEmployeeOperations from "../../hooks/useEmployeeOperations.js";
 import { creditDeliveryDepositValid } from "../../../shared/tailoringCredit.js";
 import { useEffect, useRef, useState } from "react";
@@ -59,6 +60,7 @@ export default function TailoringOrderActionDialog({ order, mode, token, onClose
     <header><h2 id="tailoring-action-title">{t(payment ? "fesla.addPayment" : cancelling ? "fesla.cancellation.action" : "fesla.completeAndDeliver")}</h2><button type="button" disabled={busy} onClick={close} aria-label={t("dialog.close")}><IoCloseOutline size={23} /></button></header>
     <form noValidate onSubmit={submit}>
       <div className="tailoring-delivery-owner" data-tailoring-order-owner><p dir="auto" className="fesla-action-client">{order.clientName}</p><bdi dir="ltr">{order.phone}</bdi>{!payment && !cancelling && <small>{t("tailoringCredit.orderOwnerLabel")}</small>}</div>
+      {delivery && <CustomerDebtNotice kind="order" id={order._id} token={token} />}
       <dl className="fesla-action-summary">{["totalPrice", "paidAmount", "remainingAmount"].map(key => <div key={key}><dt>{t(`fesla.${key}`)}</dt><dd><bdi>{money(key === "remainingAmount" ? remaining : order[key] ?? 0)} {t("fesla.currency")}</bdi></dd></div>)}</dl>
       {payment ? <div className="fesla-payment-input"><label htmlFor="fesla-payment-amount">{t("fesla.paymentAmount")} ({t("fesla.currency")})</label><input id="fesla-payment-amount" type="text" inputMode="decimal" dir="ltr" value={amount} onChange={event => { setAmount(event.target.value); setError(""); }} disabled={busy} maxLength={12} placeholder="0.00" required aria-invalid={Boolean(error)} aria-describedby={error ? "fesla-action-error" : undefined} /><p aria-live="polite">{t("fesla.remainingAfterPayment")}: <bdi>{money(afterPayment)} {t("fesla.currency")}</bdi></p></div> : <p className={cancelling ? "fesla-cancellation-notice" : "fesla-delivery-hint"}>{t(cancelling ? ((order.fabricStock || order.sfifaStock) ? order.deliveredAt ? "fesla.stockSfifa.cancelAfterDelivery" : "fesla.stockSfifa.cancelBeforeDelivery" : "fesla.cancellation.confirm") : "fesla.deliveryHint")}</p>}
       {delivery && remaining > 0 && operations.payment && <div className="fesla-payment-input" data-delivery-payment>

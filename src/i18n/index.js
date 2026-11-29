@@ -1,4 +1,5 @@
 import { landingArabic } from './landing.js';
+import { customerDebtArabic } from './customerDebt.js';
 import { clientTailoringArabic } from './clientTailoring.js';
 import { adminRecoveryArabic } from './adminRecovery.js';
 import { workerClientBatchArabic } from './workerClientBatch.js';
@@ -31,6 +32,7 @@ const resources = {
   fr: { translation: french },
   ar: {
     translation: {
+      customerDebt: customerDebtArabic,
       adminRecovery: adminRecoveryArabic,
       ownerDebts: ownerDebtsArabic,
       globalSearch: globalSearchArabic,

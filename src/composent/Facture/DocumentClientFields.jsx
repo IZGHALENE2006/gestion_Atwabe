@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { loadClients } from "../Clients/clientsApi.js";
+import CustomerDebtNotice from '../Clients/CustomerDebtNotice.jsx';
 
 export default function DocumentClientFields({ clientId, clientName, onChange, inputClass }) {
   const { t } = useTranslation();
@@ -46,6 +47,7 @@ export default function DocumentClientFields({ clientId, clientName, onChange, i
         <input ref={nameRef} id="invoice-client" value={clientName} onChange={(event) => onChange({ clientId: "", clientName: event.target.value })} maxLength={160} aria-describedby="invoice-client-name-hint" className={inputClass} />
         <p id="invoice-client-name-hint" className="mt-2 text-xs text-slate-500 dark:text-slate-400">{t("documentClient.nameHint")}</p>
       </div>
+      <CustomerDebtNotice id={clientId} />
     </div>
   );
 }
