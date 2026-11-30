@@ -19,6 +19,7 @@ export async function restockProduct(req, res) {
     for (let attempt = 0; attempt < 12; attempt++) {
       const product = await Product.findOne({ _id: req.params.id, idAdmin: owner });
       if (!product) throw batchFail('productBatchUnavailable', 404);
+      if (product.shopReady) throw batchFail('readyStockLocked', 409);
       const batches = receivedProductBatches(product);
       const previous = batches.find(batch => batch.batchId === input.requestId);
       if (previous) {

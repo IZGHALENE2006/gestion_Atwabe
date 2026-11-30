@@ -1,3 +1,4 @@
+import CustomerLinkPicker from '../Clients/CustomerLinkPicker.jsx';
 import CustomerDebtNotice from '../Clients/CustomerDebtNotice.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,7 +18,8 @@ export default function FabricInvoiceForm({ fabrics, permissions, token, onClose
   const [lines, setLines] = useState([newLine()]), [mode, setMode] = useState('paid'), [paid, setPaid] = useState('0');
   const [invoiceDiscount, setInvoiceDiscount] = useState({ type: 'percent', value: '' });
   const [paidClientId, setPaidClientId] = useState('');
-  const [customerId, setCustomerId] = useState(''), [isNew, setIsNew] = useState(false), [customer, setCustomer] = useState({ name: '', phone: '', email: '' });
+  const [creditClientId, setCreditClientId] = useState('');
+  const [customerId, setCustomerId] = useState(''), [customerMode, setCustomerMode] = useState('existing'), [customer, setCustomer] = useState({ name: '', phone: '', email: '' });
   const [clients, setClients] = useState([]), [accounts, setAccounts] = useState({ loading: true, rows: [] }), [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [pending, setPending] = useState(false);
   const money = value => Number(value).toLocaleString(i18n.language === 'ar' ? 'ar-MA' : 'fr-MA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -55,7 +57,7 @@ export default function FabricInvoiceForm({ fabrics, permissions, token, onClose
     event.preventDefault(); if (busyRef.current) return; let input;
     try {
       if (!valid) throw new Error(discountError || priced.find(line => line.invalid)?.invalid || 'invalidInvoice');
-      input = validateFabricInvoice({ requestId: request.current?.id || crypto.randomUUID(), lines: priced, ...(permissions.discount ? { invoiceDiscount } : {}), paymentMode: mode, amountPaid: paid, ...(mode === 'credit' ? isNew ? { newCustomer: customer } : { customerId } : { clientName: customer.name, phone: customer.phone }) });
+      input = validateFabricInvoice({ requestId: request.current?.id || crypto.randomUUID(), lines: priced, ...(permissions.discount ? { invoiceDiscount } : {}), paymentMode: mode, amountPaid: paid, ...(mode === 'credit' ? customerMode === 'client' ? { clientId: creditClientId } : customerMode === 'new' ? { newCustomer: customer } : { customerId } : { clientName: customer.name, phone: customer.phone }) });
       if (remaining < 0) throw new Error('invalidInvoicePayment');
     } catch (failure) { setError(fabricInvoiceError(failure, t)); return; }
     const hash = JSON.stringify({ ...input, requestId: undefined });
@@ -107,12 +109,12 @@ export default function FabricInvoiceForm({ fabrics, permissions, token, onClose
             {field(t('fabricInvoices.phone') + ' · ' + t('fabricInvoices.optional'), 'fi-client-phone', <input id="fi-client-phone" value={customer.phone} maxLength={40} dir="ltr" onChange={event => { setPaidClientId(''); setCustomer(current => ({ ...current, phone: event.target.value })); }} />)}
           </div>
         </div> : <div className="fi-credit-fields">
-          {credit.add && <button type="button" className="fi-secondary" onClick={() => setIsNew(value => !value)}>{t('fabricInvoices.' + (isNew ? 'existingCustomer' : 'newCustomer'))}</button>}
-          {!isNew ? <>
+          <div className="checkout-customer-tabs">{['client', 'existing', ...(credit.add ? ['new'] : [])].map(value => <button type="button" key={value} data-invoice-customer-mode={value} aria-pressed={customerMode === value} onClick={() => setCustomerMode(value)}>{t(value === 'client' ? 'customerLinks.fromClients' : 'fabricInvoices.' + (value === 'existing' ? 'existingCustomer' : 'newCustomer'))}</button>)}</div>
+          {customerMode === 'client' ? <CustomerLinkPicker context="fabric-invoice" value={creditClientId} allowCreate={credit.add} token={token} showDebt onChange={row => setCreditClientId(row?._id || '')} /> : customerMode === 'existing' ? <>
             {field(t('fabricInvoices.creditCustomer'), 'fi-credit-customer', <select id="fi-credit-customer" value={customerId} disabled={accounts.loading || accounts.error} onChange={event => setCustomerId(event.target.value)}><option value="">{t('fabricInvoices.chooseCustomer')}</option>{accounts.rows.map(row => <option key={row._id} value={row._id}>{row.name}{row.phone ? ' · ' + row.phone : ''}</option>)}</select>)}
             <CustomerDebtNotice kind="credit" id={customerId} token={token} />
           </> : <div className="fi-grid">{['name', 'phone', 'email'].map(key => field(t('fabricInvoices.' + key) + (key === 'name' ? ' *' : ''), 'fi-new-' + key, <input key={key} id={'fi-new-' + key} value={customer[key]} maxLength={key === 'email' ? 254 : key === 'name' ? 160 : 40} onChange={event => setCustomer(current => ({ ...current, [key]: event.target.value }))} />))}</div>}
-          {accounts.error && <p className="fi-error">{t('fabricInvoices.errors.customersFailed')} <button type="button" onClick={() => { setAccounts(current => ({ ...current, loading: true, error: false })); setAttempt(value => value + 1); }}>{t('fabrics.retry')}</button></p>}
+          {customerMode === 'existing' && accounts.error && <p className="fi-error">{t('fabricInvoices.errors.customersFailed')} <button type="button" onClick={() => { setAccounts(current => ({ ...current, loading: true, error: false })); setAttempt(value => value + 1); }}>{t('fabrics.retry')}</button></p>}
           {field(t('fabricInvoices.initialPaid'), 'fi-paid', <input id="fi-paid" value={paid} disabled={!credit.payment} inputMode="decimal" maxLength={12} dir="ltr" onChange={event => setPaid(event.target.value)} />)}
         </div>}
 

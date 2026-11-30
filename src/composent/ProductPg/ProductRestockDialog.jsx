@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../../config/api.js';
 import { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
@@ -31,7 +32,7 @@ export default function ProductRestockDialog({ product: initialProduct, onClose 
     try { input = pending || { ...form, requestId }; normalizeRestock(input); } catch (failure) { setError(apiErrorMessage(failure, t)); return; }
     guard.current = true; setBusy(true); setError(''); setPending(input); sessionStorage.setItem(storageKey, JSON.stringify(input));
     try {
-      const response = await axios.post((import.meta.env.VITE_API_URL || 'http://localhost:7000') + '/Product/' + product._id + '/restocks', input, { headers: { Authorization: 'Bearer ' + localStorage.getItem('token') } });
+      const response = await axios.post((API_BASE_URL) + '/Product/' + product._id + '/restocks', input, { headers: { Authorization: 'Bearer ' + localStorage.getItem('token') } });
       sessionStorage.removeItem(storageKey); dispatch(productRestocked(response.data)); toast.success(t('productBatches.saved')); onClose();
     } catch (failure) {
       if ([400, 401, 403, 404, 409].includes(failure.response?.status)) { setPending(null); sessionStorage.removeItem(storageKey); }

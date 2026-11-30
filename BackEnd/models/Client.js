@@ -5,9 +5,10 @@ const clientSchema = new mongoose.Schema({
   idAdmin: { type: mongoose.Schema.Types.ObjectId, required: true, ref: "Admin" },
   createdBy: { type: mongoose.Schema.Types.ObjectId, required: true },
   createdFromTailoringOrderId: { type: mongoose.Schema.Types.ObjectId, ref: 'TailoringOrder', immutable: true },
+  createdFromCreditAccountId: { type: mongoose.Schema.Types.ObjectId, ref: 'UserCridit', immutable: true },
   type: { type: String, enum: CLIENT_TYPES, required: true },
   ...Object.fromEntries(Object.entries(CLIENT_FIELD_LIMITS).map(([key, maxlength]) => [key, {
-    type: String, trim: true, maxlength, required: key === 'address' ? function () { return !this.createdFromTailoringOrderId; } : CLIENT_REQUIRED_FIELDS.includes(key), default: "",
+    type: String, trim: true, maxlength, required: key === 'address' ? function () { return !this.createdFromTailoringOrderId && !this.createdFromCreditAccountId; } : CLIENT_REQUIRED_FIELDS.includes(key), default: "",
   }])),
 }, { timestamps: true });
 

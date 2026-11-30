@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../config/api.js';
 import { createSlice } from "@reduxjs/toolkit";
 import { createAsyncThunk } from "@reduxjs/toolkit";
 import axios from "axios";
@@ -6,7 +7,7 @@ import axios from "axios";
 export const AddCategory = createAsyncThunk("AddCategory",async(category,{rejectWithValue})=>{
     const Token  = localStorage.getItem('token')
     try{
-        const res = await axios.post("http://localhost:7000/Category/Add",category,{
+        const res = await axios.post(`${API_BASE_URL}/Category/Add`,category,{
             headers:{
                 Authorization:`Bearer ${Token}`
             }
@@ -23,7 +24,7 @@ export const AddCategory = createAsyncThunk("AddCategory",async(category,{reject
 export const GetAllCatefory = createAsyncThunk("GetAllCatefory",async()=>{
     const Token  = localStorage.getItem('token')
     try{
-        const res = await axios.get("http://localhost:7000/Category/Get",{
+        const res = await axios.get(`${API_BASE_URL}/Category/Get`,{
             headers:{
                 Authorization:`Bearer ${Token}`
             }
@@ -41,7 +42,7 @@ export const GetAllCatefory = createAsyncThunk("GetAllCatefory",async()=>{
 export const DeleteCategory  = createAsyncThunk('DeleteCategory',async(id,{rejectWithValue})=>{
     const Token = localStorage.getItem('token')
     try{
-        const res  = await axios.delete(`http://localhost:7000/Category/Delete/${id}`,
+        const res  = await axios.delete(`${API_BASE_URL}/Category/Delete/${id}`,
             {
                 headers:{
                     Authorization:`Bearer ${Token}`
@@ -64,7 +65,7 @@ export const UpdateCategory = createAsyncThunk("UpdateCategory",async(data,{reje
     console.log(data);
     
     try{
-        const res = await axios.patch(`http://localhost:7000/Category/Update/${data.id}`,{name:data.name},{
+        const res = await axios.patch(`${API_BASE_URL}/Category/Update/${data.id}`,{name:data.name},{
             headers:{
                 Authorization:`Bearer ${Token}`
             }

@@ -28,10 +28,11 @@ export function validateFabricInvoice(input = {}) {
   const amountPaid = input.paymentMode === 'paid' ? null : tailoringMoneyCents(normalizeFabricNumber(input.amountPaid ?? 0));
   if (input.paymentMode === 'credit' && amountPaid === null) throw fail('invalidInvoicePayment');
   const text = (value, max) => { if (value !== undefined && typeof value !== 'string') throw fail('invalidInvoiceCustomer'); const result = (value || '').trim(); if (result.length > max || [...result].some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)) throw fail('invalidInvoiceCustomer'); return result; };
-  let customerId = '', newCustomer;
+  let customerId = '', clientId = '', newCustomer;
   if (input.paymentMode === 'credit') {
-    if (input.customerId && input.newCustomer) throw fail('invalidInvoiceCustomer');
+    if ([input.customerId, input.clientId, input.newCustomer].filter(Boolean).length !== 1) throw fail('invalidInvoiceCustomer');
     if (input.customerId) { if (typeof input.customerId !== 'string' || !/^[a-f\d]{24}$/i.test(input.customerId)) throw fail('invalidInvoiceCustomer'); customerId = input.customerId.toLowerCase(); }
+    else if (input.clientId) { if (typeof input.clientId !== 'string' || !/^[a-f\d]{24}$/i.test(input.clientId)) throw fail('invalidInvoiceCustomer'); clientId = input.clientId.toLowerCase(); }
     else if (input.newCustomer && typeof input.newCustomer === 'object' && !Array.isArray(input.newCustomer)) {
       newCustomer = { name: text(input.newCustomer.name, 160), phone: text(input.newCustomer.phone, 40), email: text(input.newCustomer.email, 254).toLowerCase(), cin: text(input.newCustomer.cin, 80) };
       if (!newCustomer.name || newCustomer.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newCustomer.email)) throw fail('invalidInvoiceCustomer');
@@ -39,7 +40,7 @@ export function validateFabricInvoice(input = {}) {
   }
   // Keep the old normalized request shape so pending invoices from older clients
   // can still replay their original fingerprint.
-  return { requestId: input.requestId.toLowerCase(), lines, paymentMode: input.paymentMode, amountPaid: amountPaid === null ? null : amountPaid / 100, customerId, ...(newCustomer ? { newCustomer } : {}), clientName: text(input.clientName, 160), phone: text(input.phone, 40), ...(input.invoiceDiscount !== undefined ? { invoiceDiscount: validateFabricInvoiceDiscount(input.invoiceDiscount) } : {}) };
+  return { requestId: input.requestId.toLowerCase(), lines, paymentMode: input.paymentMode, amountPaid: amountPaid === null ? null : amountPaid / 100, customerId, ...(clientId ? { clientId } : {}), ...(newCustomer ? { newCustomer } : {}), clientName: text(input.clientName, 160), phone: text(input.phone, 40), ...(input.invoiceDiscount !== undefined ? { invoiceDiscount: validateFabricInvoiceDiscount(input.invoiceDiscount) } : {}) };
 }
 export function applyFabricInvoiceDiscount(sales, rawDiscount) {
   const sum = key => sales.reduce((total, sale) => total + Math.round(sale[key] * 100), 0);

@@ -1,3 +1,4 @@
+import { creditClient, linkedCredit, ensureClientCredit } from '../utils/customerLinks.js';
 import mongoose from 'mongoose';
 import { createHash } from 'node:crypto';
 import Invoice from '../models/FabricInvoice.js';
@@ -33,11 +34,16 @@ async function salePermissions(req, access, input) {
     await creditPermission(req, 'addDebt'); if (input.newCustomer) await creditPermission(req, 'add'); if (input.amountPaid > 0) await creditPermission(req, 'payment');
   }
 }
-async function prepare(input, access, actor) {
+async function prepare(input, access, actor, allowCreate) {
+  let client;
   let customer = { name: input.clientName, phone: input.phone }, customerId = '';
   if (input.paymentMode === 'credit') {
     if (input.customerId) { const account = await UserCredit.findOne({ _id: input.customerId, idUser: access.idAdmin }); if (!account) throw fail('invalidInvoiceCustomer', 404); customer = creditCustomer(account); customerId = String(account._id); }
-    else {
+    else if (input.clientId) {
+      client = await creditClient(input.clientId, access.idAdmin);
+      const account = await linkedCredit(client, access.idAdmin);
+      customer = creditCustomer(account || client); customerId = String(account?._id || client._id);
+    } else {
       for (const key of ['email', 'cin']) if (input.newCustomer[key] && await UserCredit.findOne({ idUser: access.idAdmin, [key]: input.newCustomer[key] })) throw fail('invoiceCustomerExists', 409);
       customer = { ...input.newCustomer }; customerId = id();
     }
@@ -54,6 +60,10 @@ async function prepare(input, access, actor) {
     return { fabricId: line.fabricId, colorId: line.colorId, pieceId: line.pieceId, movementId: id(), type: fabric.type, reference: fabric.reference, color: color.name, colorNumber: color.number, barcode: piece.barcode, meters: line.meters,
       sale: { ...sale, ...createFabricSaleFinancials(line.meters, fabric.purchasePricePerMeter, sale.total) } };
   });
+  if (client) {
+    const account = await ensureClientCredit(client, access.idAdmin, actor, { allowCreate });
+    customerId = String(account._id); customer = creditCustomer(account);
+  }
   return Invoice.create({ idAdmin: access.idAdmin, requestId: input.requestId, fingerprint: fingerprint(input), plan: { actor, customer, customerId, ...(input.newCustomer ? { newCustomer: input.newCustomer } : {}), date: new Date().toISOString(), lines, subtotal: totals.subtotal, lineDiscountAmount: totals.lineDiscountAmount, afterLineDiscounts: totals.afterLineDiscounts, invoiceDiscount: totals.invoiceDiscount, invoiceDiscountAmount: totals.invoiceDiscountAmount, discountAmount: totals.discountAmount, total: totals.total, paidAmount, paymentMode: input.paymentMode } });
 }
 async function recordCredit(operation) {
@@ -125,7 +135,7 @@ async function writeFabricInvoice(req, res, singleCreditSale = false) {
     const output = await locked(access.idAdmin, async () => {
       operation = await Invoice.findOne({ idAdmin: access.idAdmin, requestId: input.requestId });
       if (operation && (operation.fingerprint !== fingerprint(input) || String(operation.plan.actor.id) !== String(access.createdBy))) throw fail('requestConflict', 409);
-      if (!operation) operation = await prepare(input, access, { id: String(access.createdBy), name: access.createdByName, role: req.user.role });
+      if (!operation) operation = await prepare(input, access, { id: String(access.createdBy), name: access.createdByName, role: req.user.role }, req.user.role === 'admin' || canEmployeeOperation('Employe', await Employee.findById(req.user.id), 'credit', 'add'));
       return publicInvoice(await finish(operation));
     });
     if (singleCreditSale) {

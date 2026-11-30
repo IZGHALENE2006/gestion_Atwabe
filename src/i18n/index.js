@@ -1,3 +1,5 @@
+import { shopReadyArabic } from './shopReadyProducts.js';
+import { customerLinksArabic } from './customerLinks.js';
 import { landingArabic } from './landing.js';
 import { customerDebtArabic } from './customerDebt.js';
 import { clientTailoringArabic } from './clientTailoring.js';
@@ -32,7 +34,9 @@ const resources = {
   fr: { translation: french },
   ar: {
     translation: {
+      shopReady: shopReadyArabic,
       customerDebt: customerDebtArabic,
+      customerLinks: customerLinksArabic,
       adminRecovery: adminRecoveryArabic,
       ownerDebts: ownerDebtsArabic,
       globalSearch: globalSearchArabic,
@@ -427,6 +431,7 @@ const resources = {
         darkMode: "الوضع الليلي",
         lightMode: "الوضع النهاري",
       },
+      responsive: { openMenu: 'فتح القائمة', closeMenu: 'إغلاق القائمة', toggleMenu: 'توسيع القائمة أو طيها', navigation: 'القائمة الرئيسية' },
       nav: {
         dashboard: "لوحة التحكم",
         categories: "الفئات",

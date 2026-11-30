@@ -34,6 +34,19 @@ async function complete(worker, work, quantity = work.remainingQuantity, lineIds
 const selection = (work, category = 'finishing', patch = {}) => ({ category, workType: 'shop', garmentType: work.garmentType, shopOriginId: work._id, unitWage: 5, requestId: randomUUID(), ...patch });
 async function options(worker, category, garmentType = 'djellaba', actor = admin) { return request(url(worker) + '/shop-options?category=' + category + '&garmentType=' + garmentType, undefined, actor); }
 
+test('a partly completed laundry work reserved as retail stock cannot be cancelled or deleted and its reservation prices remain private', async t => {
+ const f = fixture(t); let machine = await origin(f); machine = await complete(f.worker, machine);
+ const finishing = await checked(url(f.finisher), selection(machine)); await complete(f.finisher, finishing);
+ let laundry = await checked(url(f.laundry), selection(machine, 'mesbanto')); laundry = await complete(f.laundry, laundry, 1, [machine.materials[0].lineId]);
+ const stored = f.records.find(work => String(work._id) === laundry._id);
+ stored.readyProductReservations = [{ sourceKey: machine._id + ':' + machine.materials[0].lineId, fingerprint: 'test', categoryId: '999999999999999999999999', cost: 180, salePrice: 300, addedAt: new Date(), addedBy: owner }]; await stored.save();
+ const stockBefore = JSON.stringify([f.fabrics,f.stocks]);
+ const cancelled = await request(url(f.laundry) + '/' + laundry._id + '/cancel', { version: stored.__v, requestId: randomUUID() }); assert.equal(cancelled.status,409); assert.equal(cancelled.data.message,'readyWorkInStock');
+ const deleted = await request(url(f.laundry) + '/' + laundry._id, { version: stored.__v }, admin, 'DELETE'); assert.equal(deleted.status,409); assert.equal(deleted.data.message,'readyWorkInStock');
+ assert.equal(JSON.stringify([f.fabrics,f.stocks]),stockBefore);
+ const listing = await request(url(f.laundry) + '?category=mesbanto'); assert.equal(listing.status,200); assert.equal(listing.data.works[0].readyProductReservations,undefined);
+});
+
 test('all three shop garment types retain distinct per-piece barcodes and trusted piece data through finishing and laundry', async t => {
  const f = fixture(t);
  for (const type of SHOP_FLOW_GARMENTS) {

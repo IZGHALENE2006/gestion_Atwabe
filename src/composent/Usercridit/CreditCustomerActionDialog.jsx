@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../../config/api.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { useTranslation } from 'react-i18next';
@@ -12,7 +13,7 @@ import { CREDIT_CUSTOMER_FIELDS, validateCreditCustomerProfile } from '../../../
 import './creditDocuments.css';
 import './creditCustomerActions.css';
 
-const api = import.meta.env.VITE_API_URL || 'http://localhost:7000';
+const api = API_BASE_URL;
 const initialLine = { mode: 'stock', productId: '', nom: '', prix: '', Quantite: 1, Paiement: 0 };
 
 // The list and details page use the same inputs, validation and receipt flow.

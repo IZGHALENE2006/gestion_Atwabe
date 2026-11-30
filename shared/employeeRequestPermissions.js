@@ -1,3 +1,4 @@
+import { canReadCustomerLinks } from './customerLinks.js';
 import { employeeModules, canEmployeeOperation, invoiceCreationOperation } from "./employeeOperations.js";
 import { canCheckCustomerDebt } from './customerDebt.js';
 
@@ -9,9 +10,14 @@ export function employeeCanRequest(user, method, rawPath, input) {
   const can = (module, operation) => canEmployeeOperation("Employe", user, module, operation);
   const any = (module, ...operations) => operations.some(operation => can(module, operation));
   if (path === "/search") return read;
+  if (path === '/customer-links') {
+    const query = new URL(String(rawPath), 'http://local').searchParams;
+    return read && canReadCustomerLinks('Employe', user, query.get('source'), query.get('context'));
+  }
   if (path === '/customer-debt') return read && ['client', 'credit', 'order'].some(kind => canCheckCustomerDebt('Employe', user, kind));
   if (path === "/user/getme" || path === "/api/admin/updatepassword") return true;
   if (path.startsWith("/employe") || path.startsWith("/api/admin") || path.startsWith("/fournisseur")) return false;
+  if (path === "/product/ready-shop") return (read || method === "POST") && can("products", "add");
   if (path.startsWith("/product")) {
     if (read) return path === "/product/get" && allowed("products", "categories", "cashier", "credit", "invoices");
     return path === "/product/add" && method === "POST" ? can("products", "add") : /\/restocks$/.test(path) && method === "POST" ? can("products", "restock") : path.startsWith("/product/update/") && method === "PUT" ? can("products", "update") : path.startsWith("/product/delete/") && method === "DELETE" && can("products", "delete");

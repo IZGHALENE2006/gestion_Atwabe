@@ -1,6 +1,7 @@
+import { API_BASE_URL } from '../../config/api.js';
 import axios from "axios";
 
-const api = `${import.meta.env.VITE_API_URL || "http://localhost:7000"}/invoice-settings`;
+const api = `${API_BASE_URL}/invoice-settings`;
 const headers = () => ({ Authorization: `Bearer ${localStorage.getItem("token")}` });
 
 export async function loadInvoiceSettings(signal) {

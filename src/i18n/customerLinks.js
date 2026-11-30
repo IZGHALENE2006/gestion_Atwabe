@@ -1,0 +1,26 @@
+export const customerLinksArabic = {
+  fromClients: 'من قائمة الزبائن', selectClient: 'اختيار زبون مسجّل', selectCredit: 'اختيار من أصحاب حسابات الدين',
+  manual: 'اختر من القائمة / إدخال يدوي', choose: 'اختر الزبون', selected: 'الزبون المختار', linked: 'مرتبط مسبقًا', ambiguous: 'يحتاج مراجعة الربط',
+  reuseHint: 'سيُستخدم الحساب المرتبط مع الاحتفاظ بالديون والدفعات السابقة. يُحفظ الربط عند التأكيد.',
+  optionalHint: 'اختيار اختياري لتعبئة البيانات وربط الزبون بحساب الدين دون تكرار.',
+  saleHint: 'سيُسجّل البيع في حساب دين هذا الزبون، ويُنشأ له حساب إذا لم يكن مسجّلًا في الديون.',
+  empty: 'لا توجد أسماء مسجّلة في هذه القائمة.', loadFailed: 'تعذّر تحميل الأسماء.', retry: 'إعادة المحاولة',
+  existingOnly: 'صلاحيتك تسمح باختيار الزبائن الذين لديهم حساب دين بالفعل. إنشاء حساب جديد يتطلب صلاحية إضافة حساب دين.',
+  customerLinkInvalid: 'يرجى اختيار زبون صالح من القائمة.', customerLinkUnavailable: 'لم يعد هذا الزبون متاحًا.',
+  customerLinkAmbiguous: 'توجد حسابات متعددة بنفس الهاتف أو رقم الهوية. راجع بياناتها قبل الربط.',
+  customerLinkConflict: 'هذا الزبون مرتبط بحساب آخر. حدّث القائمة واختر حسابه الموجود.',
+  customerLinkCreateForbidden: 'لا تملك صلاحية إنشاء حساب دين جديد لهذا الزبون.',
+};
+export const customerLinksFrench = {
+  fromClients: 'Depuis les clients', selectClient: 'Choisir un client enregistré', selectCredit: 'Choisir un titulaire de compte crédit',
+  manual: 'Choisir dans la liste / saisie manuelle', choose: 'Choisir le client', selected: 'Client sélectionné', linked: 'Déjà lié', ambiguous: 'Liaison à vérifier',
+  reuseHint: 'Le compte lié conserve ses dettes et paiements. La liaison est enregistrée à la confirmation.',
+  optionalHint: 'Sélection facultative pour remplir les coordonnées et lier le client au crédit sans doublon.',
+  saleHint: 'La vente sera enregistrée sur le compte crédit de ce client. Un compte sera créé si nécessaire.',
+  empty: 'Aucun nom enregistré dans cette liste.', loadFailed: 'Impossible de charger les noms.', retry: 'Réessayer',
+  existingOnly: 'Vous pouvez choisir les clients disposant déjà d’un compte crédit. La création nécessite le droit d’ajouter un compte crédit.',
+  customerLinkInvalid: 'Choisissez un client valide dans la liste.', customerLinkUnavailable: 'Ce client n’est plus disponible.',
+  customerLinkAmbiguous: 'Plusieurs comptes partagent ce téléphone ou cette identité. Vérifiez leurs coordonnées avant de les lier.',
+  customerLinkConflict: 'Ce client est lié à un autre compte. Actualisez la liste et choisissez son compte existant.',
+  customerLinkCreateForbidden: 'Vous ne pouvez pas créer un nouveau compte crédit pour ce client.',
+};

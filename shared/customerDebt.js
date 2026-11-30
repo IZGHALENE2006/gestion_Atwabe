@@ -8,7 +8,7 @@ export function canCheckCustomerDebt(role, user, kind) {
   const can = (module, operation) => canEmployeeOperation(role, user, module, operation);
   const modules = employeeModules(user);
   if (kind === 'order') return can('tailoring', 'deliver');
-  if (kind === 'client') return modules.some(key => ['clients', 'invoices', 'cashier'].includes(key)) || ['add', 'update', 'deliver'].some(key => can('tailoring', key)) || ['sell', 'addInvoice'].some(key => can('fabrics', key));
+  if (kind === 'client') return can('credit', 'add') || modules.some(key => ['clients', 'invoices', 'cashier'].includes(key)) || ['add', 'update', 'deliver'].some(key => can('tailoring', key)) || ['sell', 'addInvoice'].some(key => can('fabrics', key));
   return modules.includes('credit') || can('credit', 'addDebt') && (can('cashier', 'creditSale') || can('fabrics', 'sell') && can('fabrics', 'creditSale') || can('fabrics', 'addInvoice'));
 }
 

@@ -1,5 +1,6 @@
+import CustomerLinkPicker from '../Clients/CustomerLinkPicker.jsx';
 import { apiErrorMessage } from "../../i18n/apiErrors.js";
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { 
   IoPersonOutline, 
   IoCardOutline, 
@@ -22,13 +23,17 @@ const AddUserCredit = () => {
   const isArabic = i18n.language === "ar";
   const navigate = useNavigate();
   const [infousercridit,setInfoUserCridit] = useState({name:"",cin:"",phone:"",email:""})
+  const [clientId, setClientId] = useState('');
+  const savingRef = useRef(false);
   const disaptch = useDispatch()
   const { actionLoading } = useSelector((state) => state.userCridite);
 async function HandeleAddUser(e) {
   e.preventDefault();
+  if (savingRef.current) return;
+  savingRef.current = true;
 
   try {
-    await disaptch(addUserCiridite(infousercridit)).unwrap();
+    await disaptch(addUserCiridite(clientId ? { clientId } : infousercridit)).unwrap();
 
     toast.success(t("creditAddClient.userAddedSuccessfully"));
 
@@ -37,6 +42,7 @@ async function HandeleAddUser(e) {
     }, 1500);
 
   } catch (error) {
+    savingRef.current = false;
     toast.error(apiErrorMessage(error, t, "creditAddClient.somethingWentWrong"));
   }
 }
@@ -62,6 +68,10 @@ async function HandeleAddUser(e) {
             {/* RIGHT SIDE: FORM */}
             <div className="lg:w-3/3 p-8 lg:p-12">
               <form className="space-y-8" onSubmit={HandeleAddUser}>
+                <CustomerLinkPicker context="credit" value={clientId} showDebt onChange={row => {
+                  setClientId(row?._id || '');
+                  setInfoUserCridit({ name: row?.name || '', phone: row?.phone || '', cin: row?.cin || '', email: '' });
+                }} />
                 
                 {/* Section 1: Identity */}
                 <div className="space-y-6">
@@ -78,7 +88,7 @@ async function HandeleAddUser(e) {
                         type="text" 
                         placeholder={t("employees.namePlaceholder")}
                         className="w-full bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 rounded-2xl py-4 px-5 outline-none text-slate-700 dark:text-slate-200 font-bold focus:ring-4 focus:ring-primary-500/10 focus:border-primary-500 transition-all"
-                      onChange={(e)=>setInfoUserCridit({...infousercridit,name:e.target.value})}
+                      value={infousercridit.name} readOnly={Boolean(clientId)} disabled={actionLoading} onChange={(e)=>setInfoUserCridit({...infousercridit,name:e.target.value})}
                    />
                     </div>
 
@@ -90,7 +100,7 @@ async function HandeleAddUser(e) {
                         type="text" 
                         placeholder="BK123456"
                         className="w-full bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 rounded-2xl py-4 px-5 outline-none text-slate-700 dark:text-slate-200 font-bold focus:ring-4 focus:ring-primary-500/10 focus:border-primary-500 transition-all"
-                      onChange={(e)=>setInfoUserCridit({...infousercridit,cin:e.target.value})}
+                      value={infousercridit.cin} readOnly={Boolean(clientId)} disabled={actionLoading} onChange={(e)=>setInfoUserCridit({...infousercridit,cin:e.target.value})}
                     
                    />
                     </div>
@@ -113,7 +123,7 @@ async function HandeleAddUser(e) {
                         type="email" 
                         placeholder="client@entreprise.com"
                         className="w-full bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 rounded-2xl py-4 px-5 outline-none text-slate-700 dark:text-slate-200 font-bold focus:ring-4 focus:ring-primary-500/10 focus:border-primary-500 transition-all"
-                      onChange={(e)=>setInfoUserCridit({...infousercridit,email:e.target.value})}
+                      value={infousercridit.email} readOnly={Boolean(clientId)} disabled={actionLoading} onChange={(e)=>setInfoUserCridit({...infousercridit,email:e.target.value})}
                     
                     />
                     </div>
@@ -126,7 +136,7 @@ async function HandeleAddUser(e) {
                         type="tel" 
                         placeholder="+212 600-000000"
                         className="w-full bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 rounded-2xl py-4 px-5 outline-none text-slate-700 dark:text-slate-200 font-bold focus:ring-4 focus:ring-primary-500/10 focus:border-primary-500 transition-all"
-                      onChange={(e)=>setInfoUserCridit({...infousercridit,phone:e.target.value})}
+                      value={infousercridit.phone} readOnly={Boolean(clientId)} disabled={actionLoading} onChange={(e)=>setInfoUserCridit({...infousercridit,phone:e.target.value})}
                      
                    />
                     </div>

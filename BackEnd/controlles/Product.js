@@ -52,7 +52,7 @@ export const CreateProduct = async (req, res) => {
 
 export const AllProduct = async (req, res) => {
   try {
-    const products = await ProductModel.find({ idAdmin: req.user.idAdmin }).populate('categorie', 'name');
+    const products = await ProductModel.find({ idAdmin: req.user.idAdmin, 'shopReady.archivedAt': { $exists: false } }).populate('categorie', 'name');
     res.status(200).json(products.map(publicProduct));
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -61,6 +61,13 @@ export const AllProduct = async (req, res) => {
 
 export const DeleteProduct = async (req, res) => {
   try {
+    const current = await ProductModel.findOne({ _id: req.params.id, idAdmin: req.user.idAdmin });
+    if (current?.shopReady) {
+      if (current.shopReady.archivedAt) return res.json(current);
+      const archived = await ProductModel.findOneAndUpdate({ _id: current._id, idAdmin: req.user.idAdmin, ...productVersionScope(current), quantite: current.quantite }, { $set: { quantite: 0, status: false, shopReady: { ...current.shopReady.toObject(), archivedAt: new Date() } }, $inc: { __v: 1 } }, { new: true, runValidators: true });
+      if (!archived) return res.status(409).json({ message: 'productBatchStockChanged' });
+      return res.json(archived);
+    }
     const product = await ProductModel.findOneAndDelete({ _id: req.params.id, idAdmin: req.user.idAdmin });
     if (!product) return res.status(404).json({ message: 'Not Found' });
     await deleteProductImage(product.image);
@@ -77,6 +84,7 @@ export const UpdateProduit = async (req, res) => {
     const currentProduct = await ProductModel.findOne(filter);
     if (!currentProduct) return res.status(404).json({ message: 'Not Found' });
     const { name, quantite, prix_achat, categorie, fournisseur, barcode, removeImage } = req.body;
+    if (currentProduct.shopReady && (currentProduct.shopReady.archivedAt || Number(req.body.quantite) !== currentProduct.quantite || String(req.body.barcode || '').trim() !== currentProduct.barcode)) throw batchFail('readyStockLocked', 409);
     const pricing = resolveProductFees(req.body, currentProduct);
     if (hasProductBatches(currentProduct) && ((quantite !== undefined && Number(quantite) !== currentProduct.quantite) ||
       (prix_achat !== undefined && Number(prix_achat) !== currentProduct.prix_achat) ||

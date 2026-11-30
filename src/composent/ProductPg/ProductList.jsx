@@ -1,3 +1,4 @@
+import ShopReadyImportDialog from './ShopReadyImportDialog.jsx';
 import useSearchTarget from "../../hooks/useSearchTarget.js";
 import useEmployeeOperations from "../../hooks/useEmployeeOperations.js";
 import { productBatches } from "../../../shared/productBatches.js";
@@ -21,7 +22,7 @@ import Quagga from "quagga";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 
-export default function ProductList() {
+export default function ProductList({ products, readyMode = false }) {
   const operations = useEmployeeOperations('products');
   const { t } = useTranslation();
   const dispatch = useDispatch();
@@ -87,7 +88,7 @@ export default function ProductList() {
     };
   }, [openScanner, t]);
 
-  const filteredProducts = Produts?.filter(matchesSearchTarget).filter((product) => {
+  const filteredProducts = (products || Produts)?.filter(matchesSearchTarget).filter((product) => {
     const searchLower = searchTerm.toLowerCase();
     const matchesSearch =
       product.name?.toLowerCase().includes(searchLower) ||
@@ -170,11 +171,12 @@ export default function ProductList() {
 
         {operations.add && (
           <button
+            data-add-product
             onClick={() => setOpen(true)}
             className="flex items-center gap-2 px-6 py-3 bg-primary-50 dark:bg-primary-900/20 hover:bg-primary-100 dark:hover:bg-primary-900/40 text-[#19b393] border border-primary-300 dark:border-primary-800/50 rounded-2xl text-xs font-black uppercase tracking-widest transition-all active:scale-95 shadow-sm"
           >
             <IoAddOutline size={20} />
-            {t("productList.addProduct")}
+            {t(readyMode ? "shopReady.add" : "productList.addProduct")}
           </button>
         )}
       </div>
@@ -199,10 +201,11 @@ export default function ProductList() {
         </div>
       )}
 
+      {readyMode && open && <ShopReadyImportDialog onClose={() => setOpen(false)} />}
       <Dialog
         bgcolor={document.documentElement.classList.contains("dark") ? "#0f172a" : "#ffffff"}
         width="550px"
-        isOpen={open}
+        isOpen={open && !readyMode}
         onClose={() => setOpen(false)}
         title={t("productList.newProductTitle")}
       >

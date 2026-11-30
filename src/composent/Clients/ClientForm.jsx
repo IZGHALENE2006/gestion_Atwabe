@@ -1,3 +1,4 @@
+import CustomerLinkPicker from './CustomerLinkPicker.jsx';
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { IoCloseOutline, IoSaveOutline } from "react-icons/io5";
@@ -11,6 +12,7 @@ export default function ClientForm({ client, onClose, onSaved }) {
   const dialogRef = useRef(null);
   const savingRef = useRef(false);
   const [draft, setDraft] = useState(() => ({ type: client?.type || "person", ...Object.fromEntries(Object.keys(CLIENT_FIELD_LIMITS).map((key) => [key, client?.[key] || ""])) }));
+  const [creditUserId, setCreditUserId] = useState('');
   const [fields, setFields] = useState({});
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -35,7 +37,7 @@ export default function ClientForm({ client, onClose, onSaved }) {
     event.preventDefault();
     if (savingRef.current) return;
     let input;
-    try { input = validateClient(draft, { allowMissingAddress: Boolean(client?.createdFromTailoringOrderId) }); } catch (validation) {
+    try { input = validateClient(draft, { allowMissingAddress: Boolean(creditUserId || client?.createdFromTailoringOrderId || client?.createdFromCreditAccountId) }); } catch (validation) {
       showErrors(validation.fields || {});
       setError("invalidClient");
       return;
@@ -45,11 +47,11 @@ export default function ClientForm({ client, onClose, onSaved }) {
     setError("");
     setFields({});
     try {
-      const saved = await saveClient(input, client?._id);
+      const saved = await saveClient({ ...input, ...(creditUserId ? { creditUserId } : {}) }, client?._id);
       if (dialogRef.current?.open) onSaved(saved);
     } catch (failure) {
       const response = failure.response?.data;
-      const code = ["forbidden", "notFound", "invalidClient"].includes(response?.message) ? response.message : "saveFailed";
+      const code = ["forbidden", "notFound", "invalidClient", "customerLinkInvalid", "customerLinkUnavailable", "customerLinkAmbiguous", "customerLinkConflict"].includes(response?.message) ? response.message : "saveFailed";
       if (response?.fields) showErrors(response.fields);
       setError(code);
     } finally {
@@ -65,6 +67,10 @@ export default function ClientForm({ client, onClose, onSaved }) {
     </header>
     <form noValidate onSubmit={submit} className="p-5 sm:p-6">
       <fieldset disabled={saving} className="min-w-0 space-y-5 disabled:opacity-70">
+        {!client && <CustomerLinkPicker source="credit" context="clients" value={creditUserId} onChange={row => {
+          setCreditUserId(row?._id || ''); setFields({}); setError('');
+          setDraft(current => ({ ...current, name: row?.name || '', phone: row?.phone || '', cin: row?.cin || '' }));
+        }} />}
         <p className="text-sm text-slate-500 dark:text-slate-400">{t("clients.requiredHint")}</p>
         <div>
           <label htmlFor="client-type" className="mb-2 block text-sm font-bold">{t("clients.type")} *</label>
@@ -75,7 +81,7 @@ export default function ClientForm({ client, onClose, onSaved }) {
         </div>
         <div className="grid min-w-0 grid-cols-1 gap-5 sm:grid-cols-2">
           {Object.entries(CLIENT_FIELD_LIMITS).map(([key, limit]) => {
-            const required = CLIENT_REQUIRED_FIELDS.includes(key) && !(key === "address" && client?.createdFromTailoringOrderId);
+            const required = CLIENT_REQUIRED_FIELDS.includes(key) && !(key === "address" && (creditUserId || client?.createdFromTailoringOrderId || client?.createdFromCreditAccountId));
             const label = key === "name" ? t(`clients.names.${draft.type}`) : t(`clients.fields.${key}`);
             const props = {
               id: `client-${key}`, name: key, value: draft[key], maxLength: limit, required,
@@ -92,7 +98,7 @@ export default function ClientForm({ client, onClose, onSaved }) {
             </div>;
           })}
         </div>
-        {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700 dark:bg-rose-950/30 dark:text-rose-300">{t(`clients.errors.${error}`)}</p>}
+        {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700 dark:bg-rose-950/30 dark:text-rose-300">{t(error.startsWith("customerLink") ? `customerLinks.${error}` : `clients.errors.${error}`)}</p>}
         <footer className="flex flex-wrap justify-end gap-3 border-t border-slate-200 pt-5 dark:border-slate-700">
           <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-bold dark:border-slate-700">{t("common.cancel")}</button>
           <button type="submit" className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary-600 px-5 py-3 text-sm font-bold text-white hover:bg-primary-700"><IoSaveOutline size={19} />{saving ? t("common.loading") : t(client ? "clients.update" : "clients.save")}</button>

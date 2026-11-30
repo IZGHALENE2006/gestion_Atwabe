@@ -1,3 +1,5 @@
+import { creditClient, linkedCredit, ensureClientCredit } from '../utils/customerLinks.js';
+import { canEmployeeOperation } from '../../shared/employeeOperations.js';
 import { selectProductBatch, batchRowKey, validBatchId } from '../../shared/productBatches.js';
 import { groupProductStock } from '../utils/productStock.js';
 import { reserveCheckoutStock, withProductCheckoutLock } from '../utils/checkoutStock.js';
@@ -28,11 +30,14 @@ function normalize(body = {}) {
     if (item.expectedUnitPrice !== undefined && (!['number', 'string'].includes(typeof item.expectedUnitPrice) || String(item.expectedUnitPrice).trim() === '' || !Number.isFinite(Number(item.expectedUnitPrice)) || Number(item.expectedUnitPrice) < 0 || Number(item.expectedUnitPrice) > 1e9)) throw failure("creditCheckoutCartInvalid");
     return { id, qty, ...(item.expectedUnitPrice !== undefined ? { expectedUnitPrice: roundMoney(Number(item.expectedUnitPrice)) } : {}), priceType, ...(item.batchId !== undefined ? { batchId: item.batchId } : {}) };
   });
-  let customerId = "", newCustomer;
-  if (body.customerId && body.newCustomer) throw failure("creditCheckoutCustomerRequired");
+  let customerId = "", clientId = "", newCustomer;
+  if ([body.customerId, body.clientId, body.newCustomer].filter(Boolean).length !== 1) throw failure("creditCheckoutCustomerRequired");
   if (body.customerId) {
     if (typeof body.customerId !== "string" || !mongoose.isObjectIdOrHexString(body.customerId)) throw failure("creditCheckoutCustomerRequired");
     customerId = body.customerId.toLowerCase();
+  } else if (body.clientId) {
+    if (typeof body.clientId !== 'string' || !mongoose.isObjectIdOrHexString(body.clientId)) throw failure('creditCheckoutCustomerRequired');
+    clientId = body.clientId.toLowerCase();
   } else if (body.newCustomer && typeof body.newCustomer === "object") {
     newCustomer = {};
     for (const [key, limit] of [["name", 160], ["phone", 40], ["cin", 80], ["email", 254]]) {
@@ -46,13 +51,16 @@ function normalize(body = {}) {
   const rawAmount = body.amountPaid === "" || body.amountPaid === undefined ? 0 : body.amountPaid;
   if (!["number", "string"].includes(typeof rawAmount) || !Number.isFinite(Number(rawAmount)) || Number(rawAmount) < 0) throw failure("creditCheckoutPaymentInvalid");
   const discountType = body.discountType ?? "percent", discountValue = body.discountValue === "" || body.discountValue === undefined ? 0 : body.discountValue;
-  return { requestId: body.requestId.toLowerCase(), cart, customerId, ...(newCustomer ? { newCustomer } : {}), amountPaid: roundMoney(Number(rawAmount)), discountType, discountValue };
+  return { requestId: body.requestId.toLowerCase(), cart, customerId, ...(clientId ? { clientId } : {}), ...(newCustomer ? { newCustomer } : {}), amountPaid: roundMoney(Number(rawAmount)), discountType, discountValue };
 }
-async function prepare(owner, actor, input, fingerprint) {
-  let customer;
+async function prepare(owner, actor, input, fingerprint, allowCreate) {
+  let customer, client;
   if (input.customerId) {
     customer = await UserCredit.findOne({ _id: input.customerId, idUser: owner });
     if (!customer) throw failure("creditCheckoutCustomerUnavailable", 404);
+  } else if (input.clientId) {
+    client = await creditClient(input.clientId, owner);
+    customer = await linkedCredit(client, owner) || { _id: client._id, ...creditCustomer(client) };
   } else {
     for (const key of ["email", "cin"]) if (input.newCustomer[key] && await UserCredit.findOne({ idUser: owner, [key]: input.newCustomer[key] })) throw failure(key === "email" ? "Email already exists" : "CIN already exists");
     customer = { _id: objectId(), ...input.newCustomer };
@@ -77,6 +85,7 @@ async function prepare(owner, actor, input, fingerprint) {
   let totals;
   try { totals = calculateCartTotals(items, input.discountType, input.discountValue); } catch (error) { throw failure(error.message); }
   if (input.amountPaid > totals.total) throw failure("creditCheckoutPaymentInvalid");
+  if (client) customer = await ensureClientCredit(client, owner, actor, { allowCreate });
   const date = new Date().toISOString(), id = objectId();
   const upfront = allocateDiscount(totals.lines.map(line => line.totalHT), input.amountPaid);
   const creditLines = items.map(({ product, batch, qty, price }, index) => ({ batchId: batch.batchId, batchNumber: batch.number, id: objectId(), productId: String(product._id), invoiceId: id, actor, nom: product.name, prix: price, Quantite: qty, Paiement: upfront[index], Date: date, lineTotal: totals.lines[index].totalHT, discountAmount: roundMoney(totals.lines[index].subtotal - totals.lines[index].totalHT) }));
@@ -126,11 +135,12 @@ export async function AddCreditCheckout(req, res) {
   let prepared = false;
   try {
     const { ownerId: owner, actor } = await creditAccessFor(req);
+    const allowCreate = actor.role === 'admin' || canEmployeeOperation('Employe', await Employee.findById(actor.id), 'credit', 'add');
     const input = normalize(req.body), fingerprint = createHash("sha256").update(JSON.stringify(input)).digest("hex");
     const output = await withProductCheckoutLock(owner, async () => {
       let operation = await Checkout.findOne({ idAdmin: owner, requestId: input.requestId });
       if (!operation) {
-        try { operation = await prepare(owner, actor, input, fingerprint); }
+        try { operation = await prepare(owner, actor, input, fingerprint, allowCreate); }
         catch (error) { if (error.code !== 11000) throw error; operation = await Checkout.findOne({ idAdmin: owner, requestId: input.requestId }); if (!operation) throw error; }
       }
       assertCreditActor(operation.plan.actor, actor, owner);

@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../../config/api.js';
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { useSelector } from 'react-redux';
@@ -16,7 +17,7 @@ export default function AllProfits() {
   useEffect(() => {
     if (!token || role !== 'admin') return;
     const controller = new AbortController();
-    axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:7000'}/Employe/all-profits`, { headers: { Authorization: `Bearer ${token}` }, params: JSON.parse(key), signal: controller.signal }).then(({ data }) => {
+    axios.get(`${API_BASE_URL}/Employe/all-profits`, { headers: { Authorization: `Bearer ${token}` }, params: JSON.parse(key), signal: controller.signal }).then(({ data }) => {
       if (!data.summary || !Array.isArray(data.sections) || !Array.isArray(data.groups)) throw new Error('Invalid profit report');
       if (!controller.signal.aborted) setResult({ ...data, token, key, attempt, loading: false });
     }).catch(error => {

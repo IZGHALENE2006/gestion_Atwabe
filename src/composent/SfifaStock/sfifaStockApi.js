@@ -1,6 +1,7 @@
+import { API_BASE_URL } from '../../config/api.js';
 import axios from "axios";
 
-const api = `${import.meta.env.VITE_API_URL || "http://localhost:7000"}/sfifa-stock`;
+const api = `${API_BASE_URL}/sfifa-stock`;
 const headers = token => ({ Authorization: `Bearer ${token}` });
 export const loadSfifaInventoryReport = async (token, includeUnavailable, signal) => (await axios.get(api + "/report", { headers: headers(token), signal, params: { includeUnavailable: includeUnavailable ? "1" : "0" } })).data;
 export const loadSfifaStock = async (token, signal) => (await axios.get(api, { headers: headers(token), signal })).data;

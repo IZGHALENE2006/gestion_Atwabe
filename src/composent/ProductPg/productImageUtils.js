@@ -1,6 +1,7 @@
+import { API_BASE_URL } from '../../config/api.js';
 export function productImageUrl(image) {
   if (!image?.startsWith('/uploads/products/')) return '';
-  return new URL(image, import.meta.env.VITE_API_URL || 'http://localhost:7000').href;
+  return new URL(image, API_BASE_URL).href;
 }
 
 export function productFormData(data, imageFile, removeImage = false) {

@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../../config/api.js';
 import { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { KeyRound, X, CheckCircle2 } from 'lucide-react';
@@ -7,7 +8,7 @@ import { recoveryCodeError, recoveryEmail } from '../../../shared/adminRecovery.
 import { passwordResetError } from '../../../shared/passwordChange.js';
 import { apiErrorMessage } from '../../i18n/apiErrors.js';
 
-const base = (import.meta.env.VITE_API_URL || 'http://localhost:7000') + '/api/admin/recovery';
+const base = (API_BASE_URL) + '/api/admin/recovery';
 
 export default function AdminRecoveryDialog({ initialEmail, onClose, onRecovered }) {
   const { t, i18n } = useTranslation();

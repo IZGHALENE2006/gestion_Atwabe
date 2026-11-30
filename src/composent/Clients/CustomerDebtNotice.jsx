@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../../config/api.js';
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
@@ -12,7 +13,7 @@ export default function CustomerDebtNotice({ kind = 'client', id, token = localS
   useEffect(() => {
     if (!id) return;
     const controller = new AbortController();
-    axios.get((import.meta.env.VITE_API_URL || 'http://localhost:7000') + '/customer-debt', { params: { kind, id }, headers: { Authorization: 'Bearer ' + token }, signal: controller.signal }).then(({ data }) => {
+    axios.get((API_BASE_URL) + '/customer-debt', { params: { kind, id }, headers: { Authorization: 'Bearer ' + token }, signal: controller.signal }).then(({ data }) => {
       if (!Number.isFinite(data.remainingAmount) || data.remainingAmount < 0) throw Error('Invalid customer balance');
       if (!controller.signal.aborted) setResult({ key, data });
     }).catch(() => { if (!controller.signal.aborted) setResult({ key, error: true }); });

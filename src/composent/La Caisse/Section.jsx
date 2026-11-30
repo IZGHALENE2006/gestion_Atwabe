@@ -24,7 +24,7 @@ import CheckoutDialog from "./CheckoutDialog.jsx";
 import CreditDocumentDialog from "../Usercridit/CreditDocumentDialog.jsx";
 import "../Usercridit/creditDocuments.css";
 
-export default function CaisseSection({ cart, onAddToCart, onClearCart, discount, onDiscountChange }) {
+export default function CaisseSection({ cart, onAddToCart, onClearCart, discount, onDiscountChange, cartPanel }) {
   const operations = useEmployeeOperations('cashier');
   const { t, i18n } = useTranslation();
   const locale = i18n.language === "ar" ? "ar-MA" : "fr-FR";
@@ -222,14 +222,14 @@ export default function CaisseSection({ cart, onAddToCart, onClearCart, discount
   };
 
   return (
-    <div className="flex-1 bg-white dark:bg-slate-900 rounded-[2.5rem] border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col overflow-hidden">
+    <div className="cashier-catalog min-w-0 flex-1 bg-white dark:bg-slate-900 rounded-[2.5rem] border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col overflow-hidden">
       <div className="p-6 border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 flex justify-between items-center">
         <div>
           <h2 className="text-lg font-black text-slate-900 dark:text-white uppercase tracking-tight">
             {t("cashier.cashierLabel")}:{" "}
             <span className="text-primary-600">{user?.name || "Admin"}</span>
           </h2>
-          <div className="flex items-center gap-2 mt-1">
+          <div className="flex flex-wrap items-center gap-2 mt-1">
             <span className="px-2 py-0.5 bg-primary-500 text-white text-[8px] font-black rounded-md uppercase">
               {user?.role}
             </span>
@@ -263,7 +263,8 @@ export default function CaisseSection({ cart, onAddToCart, onClearCart, discount
         </div>
         <button
           onClick={startScan}
-          className="w-14 h-14 bg-primary-50 dark:bg-primary-500/10 text-primary-600 border border-primary-100 dark:border-primary-500/20 rounded-2xl flex items-center justify-center hover:bg-primary-600 hover:text-white transition-all active:scale-95"
+          aria-label={t("cashier.scanningInProgress")}
+          className="shrink-0 w-14 h-14 bg-primary-50 dark:bg-primary-500/10 text-primary-600 border border-primary-100 dark:border-primary-500/20 rounded-2xl flex items-center justify-center hover:bg-primary-600 hover:text-white transition-all active:scale-95"
         >
           <IoCameraOutline size={26} />
         </button>
@@ -293,7 +294,7 @@ export default function CaisseSection({ cart, onAddToCart, onClearCart, discount
             >
               <div className="flex min-w-0 items-center gap-4 text-start">
                 <ProductImage image={item.image} name={item.name} className="size-12 shrink-0 rounded-xl" contain />
-                <div className="flex flex-col">
+                <div className="min-w-0 flex flex-col break-words">
                   <span className="font-black text-slate-900 dark:text-slate-100 text-sm uppercase tracking-tight group-hover:text-primary-600 transition-colors">
                     {item.name}
                   </span>
@@ -317,7 +318,7 @@ export default function CaisseSection({ cart, onAddToCart, onClearCart, discount
                 </div>
               </div>
 
-              <div className="flex items-center gap-6">
+              <div className="cashier-product-pricing flex items-center gap-6">
                 <div className="text-right">
                   <p className="font-black text-slate-900 dark:text-white text-lg">
                     <ProductPrice product={item} />
@@ -345,7 +346,9 @@ export default function CaisseSection({ cart, onAddToCart, onClearCart, discount
         </div>
       </div>
 
-      <div className="p-6 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800">
+      {cartPanel && <div className="cashier-inline-cart" data-inline-cart>{cartPanel}</div>}
+
+      <div className="cashier-payment p-4 sm:p-6 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800">
         <EmployeeOperation module="cashier" operation="discount"><fieldset disabled={cart.length === 0 || isSubmitting} className="mb-6 rounded-2xl border border-primary-100 dark:border-primary-900 bg-primary-50/50 dark:bg-primary-950/20 p-4 disabled:opacity-50">
           <legend className="px-2 text-xs font-black text-primary-700 dark:text-primary-400">
             {t("discount.label")}

@@ -69,7 +69,7 @@ export async function searchApplication({ owner, actorId, role, user, query, gro
         const id = BigInt(query.slice(1, 30)).toString(16).padStart(24, '0'), number = Number(query.slice(30));
         if (id.length === 24 && number > 0) filter = { $or: [filter, { _id: oid(id), $or: [{ 'stockBatches.number': number }, ...(number === 1 ? [{ stockBatches: { $exists: false } }] : [])] }] };
       }
-      const rows = await find(Product, { ...scope, ...filter }, '_id name barcode quantite prix_vente stockBatches.batchId stockBatches.number stockBatches.barcode stockBatches.quantite', take);
+      const rows = await find(Product, { ...scope, ...filter, 'shopReady.archivedAt': { $exists: false } }, '_id name barcode quantite prix_vente stockBatches.batchId stockBatches.number stockBatches.barcode stockBatches.quantite', take);
       return rows.filter(row => !isProductBatchBarcode(query) || searchText(row.barcode) === searchText(query) || (!row.stockBatches?.length && searchText(productBatchBarcode(row, { batchId: 'initial', number: 1 })) === searchText(query)) || (row.stockBatches || []).some(batch => searchText(productBatchBarcode(row, batch)) === searchText(query))).map(row => {
         const batch = row.stockBatches?.find(batch => searchText(productBatchBarcode(row, batch)) === searchText(query));
         return item(row, row.name, pathFor('/Home/products', row, row.name), [fact('quantity', row.quantite), fact('price', row.prix_vente, 'money'), ...(batch ? [fact('barcode', productBatchBarcode(row, batch)), fact('batchQuantity', batch.quantite)] : [])], batch ? productBatchBarcode(row, batch) : row.barcode);

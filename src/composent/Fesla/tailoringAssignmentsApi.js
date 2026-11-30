@@ -1,5 +1,6 @@
+import { API_BASE_URL } from '../../config/api.js';
 import axios from 'axios';
-const api = `${import.meta.env.VITE_API_URL || 'http://localhost:7000'}/tailoring-orders`;
+const api = `${API_BASE_URL}/tailoring-orders`;
 const headers = token => ({ Authorization: `Bearer ${token}` });
 const orderPath = orderId => api + '/' + encodeURIComponent(orderId);
 export const loadOrderAssignmentWorkers = async (token, orderId, signal) => (await axios.get(orderPath(orderId) + '/assignment-workers', { headers: headers(token), signal })).data;

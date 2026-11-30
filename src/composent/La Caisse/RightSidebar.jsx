@@ -60,7 +60,7 @@ export default function RightSidebar({ panierItems = [], onUpdateQty, onRemoveIt
 
 
   return (
-    <div className="w-full lg:w-100 flex flex-col gap-6">
+    <div className="cashier-cart min-w-0 w-full xl:w-[360px] xl:shrink-0 flex flex-col gap-4">
       <div className="bg-white dark:bg-slate-900 p-6 rounded-[2.5rem] border border-slate-200 dark:border-slate-800 shadow-sm transition-colors">
         <h3 className="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em] mb-4 flex items-center gap-2">
           <IoFlashOutline size={18} className="text-primary-500" /> {t("cashier.quickActions")}
@@ -81,7 +81,7 @@ export default function RightSidebar({ panierItems = [], onUpdateQty, onRemoveIt
         </div>
       </div>
 
-      <div className="bg-white dark:bg-slate-900 flex-1 rounded-[2.5rem] border border-slate-200 dark:border-slate-800 overflow-hidden min-h-125 flex flex-col shadow-sm transition-colors">
+      <div className="bg-white dark:bg-slate-900 flex-1 rounded-[2.5rem] border border-slate-200 dark:border-slate-800 overflow-hidden min-h-64 xl:min-h-125 flex flex-col shadow-sm transition-colors">
         {activeTab === "panier" || !operations.history ? (
           <>
             <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50 dark:bg-slate-900/50">

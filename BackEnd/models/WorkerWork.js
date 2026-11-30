@@ -1,3 +1,4 @@
+import { readyProductReservationSchema } from './readyProductReservationSchema.js';
 import { isShopDjellabaBatch } from '../../shared/workerShopDjellaba.js';
 import { parseShopTrouserLength, activeTrouserStockOperations } from '../../shared/workerShopTrousers.js';
 import { trouserStockOperationSchema } from './workerTrouserStockSchema.js';
@@ -77,6 +78,7 @@ const shopFlowSchema = new mongoose.Schema({
   materials: { type: [workerMaterialRowSchema], default: [] },
 }, { _id: false });
 const schema = new mongoose.Schema({
+  readyProductReservations: { type: [readyProductReservationSchema], default: undefined },
   relocatedAt: { type: Date, default: undefined },
   transfer: { type: mongoose.Schema.Types.Mixed, default: undefined },
   edits: { type: [new mongoose.Schema({

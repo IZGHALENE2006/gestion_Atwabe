@@ -1,3 +1,4 @@
+import CustomerLinksRoute from './Routes/CustomerLinksRoute.js';
 import OwnerDebtsRoute from './Routes/OwnerDebtsRoute.js';
 import express from 'express'
 import cors from 'cors'
@@ -34,6 +35,7 @@ const app = express()
  app.use(express.json())
  app.use('/search', SearchRoute)
  app.use('/customer-debt', CustomerDebtRoute)
+ app.use('/customer-links', CustomerLinksRoute)
  app.use('/uploads/invoice-logos', express.static(invoiceLogosDirectory, {
    dotfiles: 'deny', index: false,
    setHeaders: (res) => res.setHeader('X-Content-Type-Options', 'nosniff'),

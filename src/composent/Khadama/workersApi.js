@@ -1,6 +1,7 @@
+import { API_BASE_URL } from '../../config/api.js';
 import axios from "axios";
 
-const api = `${import.meta.env.VITE_API_URL || "http://localhost:7000"}/tailoring-workers`;
+const api = `${API_BASE_URL}/tailoring-workers`;
 const headers = token => ({ Authorization: `Bearer ${token}` });
 export const loadTailoringWorkers = async (token, signal) => (await axios.get(api, { headers: headers(token), signal })).data;
 export const deleteTailoringWorker = async (token, worker) => (await axios.delete(`${api}/${encodeURIComponent(worker._id)}`, { data: { version: worker.__v }, headers: headers(token) })).data;

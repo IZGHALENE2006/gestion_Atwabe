@@ -23,6 +23,14 @@ const balances=f=>f.fabrics[0].colors.map(color=>color.pieces.reduce((sum,piece)
 async function assign(f,body=bodyFor(f)) {const result=await request(workPath(f),body);assert.equal(result.status,201,JSON.stringify(result));return result.data;}
 const complete=(f,work,colorIds,extra={})=>request(workPath(f)+'/'+work._id+'/completions',{quantity:colorIds.length,colorIds,version:work.__v,requestId:randomUUID(),...extra});
 
+test('a trouser piece reserved for retail prevents cancelling its partly completed source and returning cloth', async t => {
+  const f=setup(t), work=await assign(f), completed=await complete(f,work,[ids(f)[0]]); assert.equal(completed.status,201);
+  const stored=f.records.find(row=>String(row._id)===work._id);
+  stored.readyProductReservations=[{sourceKey:work._id+':'+ids(f)[0],fingerprint:'test',categoryId:'999999999999999999999999',cost:90,salePrice:150,addedAt:new Date(),addedBy:owner}]; await stored.save();
+  const before=JSON.stringify(f.fabrics), result=await request(workPath(f)+'/'+work._id+'/cancel',{version:stored.__v,requestId:randomUUID()});
+  assert.equal(result.status,409);assert.equal(result.data.message,'readyWorkInStock');assert.equal(JSON.stringify(f.fabrics),before);
+});
+
 test('the same metres are deducted from each chosen color once, with an immutable stock journal and exact retries',async t=>{
   const f=setup(t),body=bodyFor(f,ids(f),2.125),sfifaBefore=JSON.stringify(f.stocks),work=await assign(f,body);
   assert.equal(work.quantity,3);assert.equal(work.shopTrouser.metersPerPiece,2.125);assert.equal(work.materialStatus,'ready');assert.deepEqual(balances(f),[26.875,9.875,7.875]);

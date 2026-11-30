@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../../config/api.js';
 import { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { KeyRound, CheckCircle2 } from 'lucide-react';
@@ -6,7 +7,7 @@ import PasswordField from '../auth/PasswordField.jsx';
 import { recoveryCodeError } from '../../../shared/adminRecovery.js';
 import { apiErrorMessage } from '../../i18n/apiErrors.js';
 
-const url = (import.meta.env.VITE_API_URL || 'http://localhost:7000') + '/api/admin/recovery-code';
+const url = (API_BASE_URL) + '/api/admin/recovery-code';
 const empty = { code: '', confirmation: '', currentPassword: '' };
 const headers = () => ({ Authorization: 'Bearer ' + localStorage.getItem('token') });
 

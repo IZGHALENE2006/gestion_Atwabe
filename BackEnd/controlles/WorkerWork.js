@@ -416,7 +416,7 @@ export async function deleteWorkerWork(req, res) {
     if ((original.materialOperations?.length || original.trouserStockOperations?.length) && !original.deletedAt) return cancelWorkerWork(req, res);
     requireWorkerMaterialsReady(original);
     const result = work => res.json({ _id: work._id, deleted: true });
-    const mutate = work => { if (workerWorkCompleted(work)) throw fail("cannotCancelCompleted", 409); archiveWorkerAssignment(work, access.createdBy); };
+    const mutate = work => { if (work.readyProductReservations?.length) throw fail('readyWorkInStock', 409); if (workerWorkCompleted(work)) throw fail("cannotCancelCompleted", 409); archiveWorkerAssignment(work, access.createdBy); };
     return await withOrderAssignmentLock(access.idAdmin, workLockKey(original), async () => {
       if (original.category === "sfifa") {
         const saved = await changeSfifaWork({ scope, body: req.body, replay: work => Boolean(work.deletedAt), mutate });
@@ -457,6 +457,7 @@ export async function cancelWorkerWork(req, res) {
       const work = await WorkerWork.findOne(scope);
       if (work.cancelledAt) return res.json({ _id: work._id, deleted: true, cancelled: true });
       if (work.deletedAt) throw fail('workDeleted', 409);
+      if (work.readyProductReservations?.length) throw fail('readyWorkInStock', 409);
       if (work.materialStatus !== 'returning' && workerWorkCompleted(work)) throw fail('cannotCancelCompleted', 409);
       const kind = work.tailoring ? tailoringGarmentType(work.tailoring) : work.garmentType;
       // Previously saved client debits can still be returned when deleting that work.

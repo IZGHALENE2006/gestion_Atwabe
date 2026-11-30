@@ -1,3 +1,4 @@
+import ShopReadyDetails from './ShopReadyDetails.jsx';
 import RowActionsMenu from '../shared/RowActionsMenu.jsx';
 import EmployeeOperation from "../permissions/EmployeeOperation.jsx";
 import useEmployeeOperations from "../../hooks/useEmployeeOperations.js";
@@ -179,7 +180,7 @@ export default function ProdTable({ products, viewMode = 'table' }) {
                   <div className="flex justify-center gap-2">
                     {Object.values(operations).some(Boolean) ? (
                       <>
-                        <EmployeeOperation module="products" operation="restock"><button type="button" data-restock-product={item._id} onClick={() => setRestockProduct(item)} aria-label={t('productBatches.restock') + ' — ' + item.name} className="flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700"><IoAddOutline size={17} />{t('productBatches.restock')}</button></EmployeeOperation>
+                        {!item.shopReady && <EmployeeOperation module="products" operation="restock"><button type="button" data-restock-product={item._id} onClick={() => setRestockProduct(item)} aria-label={t('productBatches.restock') + ' — ' + item.name} className="flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700"><IoAddOutline size={17} />{t('productBatches.restock')}</button></EmployeeOperation>}
                         <EmployeeOperation module="products" operation="update"><button
                           onClick={() => handleopenUpdate(item._id)}
                           aria-label={`${t('productTable.updateProduct')} — ${item.name}`}
@@ -293,6 +294,7 @@ export default function ProdTable({ products, viewMode = 'table' }) {
                 </div>
               </div>
             </div>
+            <ShopReadyDetails product={selectedProduct} />
             <ProductBatchesTable product={selectedProduct} canManage={role === 'admin'} />
           </div>
         )}

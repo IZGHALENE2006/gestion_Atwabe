@@ -1,6 +1,7 @@
+import { API_BASE_URL } from '../../config/api.js';
 import axios from "axios";
 
-const api = `${import.meta.env.VITE_API_URL || "http://localhost:7000"}/fabrics`;
+const api = `${API_BASE_URL}/fabrics`;
 export const loadFabrics = async (token, signal) => (await axios.get(api, { headers: { Authorization: `Bearer ${token}` }, signal })).data;
 export const saveFabric = async (fabric, token, id, version, { file, removePhoto = false } = {}) => {
   const options = { headers: { Authorization: `Bearer ${token}` } };

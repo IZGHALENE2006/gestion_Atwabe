@@ -1,3 +1,4 @@
+import { creditClient, ensureClientCredit } from '../utils/customerLinks.js';
 import { creditAccessFor, assertCreditActor } from "../utils/creditAccess.js";
 import UserCriditModele from "../models/userCidit.js";
 import mongoose from "mongoose";
@@ -139,6 +140,11 @@ export const AddUserCridite = async (req, res) => {
 
   try {
     const { ownerId, actor } = await creditAccessFor(req);
+    if (req.body?.clientId) {
+      const client = await creditClient(req.body.clientId, ownerId);
+      const user = await ensureClientCredit(client, ownerId, actor);
+      return res.status(201).json({ message: 'User created successfully', user: buildCreditPayload(user) });
+    }
     if (!ownerId) {
       return res.status(401).json({ message: "Unauthorized" });
     }

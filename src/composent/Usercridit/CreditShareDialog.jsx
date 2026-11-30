@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../../config/api.js';
 import { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { useTranslation } from "react-i18next";
@@ -8,7 +9,7 @@ import { useInvoiceSettings } from "../Facture/useInvoiceSettings.js";
 import { createCreditStatementPDF } from "./creditStatementPDF.js";
 import "./creditDocuments.css";
 
-const api = import.meta.env.VITE_API_URL || "http://localhost:7000";
+const api = API_BASE_URL;
 
 export default function CreditShareDialog({ userId, onClose }) {
   const { t, i18n } = useTranslation();

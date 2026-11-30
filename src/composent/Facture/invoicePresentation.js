@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../../config/api.js';
 import { getInvoiceTotals, getInvoiceVatBreakdown } from "../../../shared/saleTotals.js";
 import { getPaymentMethodLabel } from "../../../shared/paymentMethods.js";
 import { normalizeInvoiceSettings } from "../../../shared/invoiceSettings.js";
@@ -76,5 +77,5 @@ export function invoicePresentation(invoice, settings, t, seller = "", locale = 
 
 export function invoiceLogoUrl(logo) {
   if (!/^\/uploads\/invoice-logos\/[a-f0-9-]{36}\.(png|jpg)$/.test(logo || "")) return "";
-  return new URL(logo, import.meta.env?.VITE_API_URL || "http://localhost:7000").href;
+  return new URL(logo, API_BASE_URL).href;
 }

@@ -1,3 +1,5 @@
+import { API_BASE_URL } from '../../config/api.js';
+import CustomerLinkPicker from '../Clients/CustomerLinkPicker.jsx';
 import CustomerDebtNotice from '../Clients/CustomerDebtNotice.jsx';
 import useEmployeeOperations from "../../hooks/useEmployeeOperations.js";
 import { cashierCartRows } from '../../../shared/cashierBatches.js';
@@ -20,7 +22,8 @@ export default function CheckoutDialog({ cart, total, discount, received, user, 
   const [snapshot] = useState(() => recovery?.snapshot || { cart, total, discount });
   const [pending, setPending] = useState(recovery?.payload || null);
   const [mode, setMode] = useState(recovery ? recovery.checkoutMode || "credit" : "choose");
-  const [customerMode, setCustomerMode] = useState(recovery?.payload?.newCustomer ? "new" : "existing");
+  const [customerMode, setCustomerMode] = useState(recovery?.payload?.clientId ? "client" : recovery?.payload?.newCustomer ? "new" : "existing");
+  const [clientId, setClientId] = useState(recovery?.payload?.clientId || "");
   const [customerId, setCustomerId] = useState(recovery?.payload?.customerId || "");
   const [customer, setCustomer] = useState(recovery?.payload?.newCustomer || { name: "", phone: "", cin: "", email: "" });
   const [initialPaid, setInitialPaid] = useState(recovery?.payload?.amountPaid ?? "");
@@ -37,7 +40,7 @@ export default function CheckoutDialog({ cart, total, discount, received, user, 
     if (mode !== "credit" || !creditAllowed) return;
     let active = true;
     setLoading(true); setLoadError(false);
-    axios.get(`${import.meta.env.VITE_API_URL || "http://localhost:7000"}/usercridite/get`, { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } }).then(response => { if (active) setCustomers(response.data); }).catch(() => { if (active) setLoadError(true); }).finally(() => { if (active) setLoading(false); });
+    axios.get(`${API_BASE_URL}/usercridite/get`, { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } }).then(response => { if (active) setCustomers(response.data); }).catch(() => { if (active) setLoadError(true); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [mode, creditAllowed, reload]);
   const close = () => { if (!locked) { dialogRef.current.close(); onClose(); } };
@@ -46,7 +49,7 @@ export default function CheckoutDialog({ cart, total, discount, received, user, 
     event.preventDefault();
     if (busyRef.current) return;
     if (mode === "cash" && !operations.sell || mode === "credit" && !creditAllowed) { setError(t("creditAudit.accessDenied")); return; }
-    if (mode === "credit" && !pending && (invalidPaid || (customerMode === "existing" && !customerId))) { setError(t(invalidPaid ? "creditCheckout.paymentInvalid" : "creditCheckout.customerRequired")); return; }
+    if (mode === "credit" && !pending && (invalidPaid || (customerMode === "existing" && !customerId) || customerMode === "client" && !clientId)) { setError(t(invalidPaid ? "creditCheckout.paymentInvalid" : "creditCheckout.customerRequired")); return; }
     busyRef.current = true; setBusy(true); setError("");
     try {
       if (mode === "cash") {
@@ -55,7 +58,7 @@ export default function CheckoutDialog({ cart, total, discount, received, user, 
         if (await onCashPay(payload.amountPaid, payload)) { forgetPending(); dialogRef.current.close(); onClose(); }
         else setError(t("cashier.transactionError"));
       } else {
-        const payload = pending || { requestId: crypto.randomUUID(), cart: snapshot.cart.map(({ id, batchId, qty, priceType, expectedUnitPrice }) => ({ id, batchId, qty, priceType, expectedUnitPrice })), discountType: snapshot.discount.type, discountValue: snapshot.discount.value, amountPaid: paid, ...(customerMode === "new" ? { newCustomer: customer } : { customerId }) };
+        const payload = pending || { requestId: crypto.randomUUID(), cart: snapshot.cart.map(({ id, batchId, qty, priceType, expectedUnitPrice }) => ({ id, batchId, qty, priceType, expectedUnitPrice })), discountType: snapshot.discount.type, discountValue: snapshot.discount.value, amountPaid: paid, ...(customerMode === "client" ? { clientId } : customerMode === "new" ? { newCustomer: customer } : { customerId }) };
         sessionStorage.setItem(storageKey, JSON.stringify({ payload, snapshot }));
         setPending(payload);
         const result = await dispatch(addCreditVente(payload)).unwrap();
@@ -63,7 +66,7 @@ export default function CheckoutDialog({ cart, total, discount, received, user, 
       }
     } catch (failure) {
       const status = failure?.status;
-      if ([400, 401, 403, 404].includes(status) || (status === 409 && ['productBatchRequired', 'productBatchUnavailable', 'productBatchStockChanged'].includes(failure?.message))) forgetPending();
+      if ([400, 401, 403, 404].includes(status) || (status === 409 && ['productBatchRequired', 'productBatchUnavailable', 'productBatchStockChanged', 'customerLinkConflict', 'customerLinkAmbiguous'].includes(failure?.message))) forgetPending();
       setError(apiErrorMessage(failure?.message || failure, t, "creditCheckout.saveFailed"));
     } finally { busyRef.current = false; setBusy(false); }
   }
@@ -81,8 +84,8 @@ export default function CheckoutDialog({ cart, total, discount, received, user, 
           {mode === "cash" ? <label className="checkout-field" htmlFor="checkout-cash">{t("cashier.totalReceived")}<input id="checkout-cash" type="number" required min={snapshot.total} step="0.01" inputMode="decimal" disabled={locked} value={pending?.amountPaid ?? cashPaid} onChange={event => setCashPaid(event.target.value)} autoFocus /></label> : <>
             {pending && <p role="status" className="checkout-notice">{t(busy ? "creditCheckout.saving" : "creditCheckout.pending")}</p>}
             <fieldset disabled={locked} className="checkout-fields">
-              <div className="checkout-customer-tabs"><button type="button" aria-pressed={customerMode === "existing"} onClick={() => setCustomerMode("existing")}>{t("creditCheckout.existing")}</button><button type="button" aria-pressed={customerMode === "new"} disabled={!creditOperations.add} onClick={() => setCustomerMode("new")}><IoPersonAddOutline size={19} />{t("creditCheckout.new")}</button></div>
-              {customerMode === "existing" ? <>
+              <div className="checkout-customer-tabs"><button type="button" data-credit-client-mode aria-pressed={customerMode === "client"} onClick={() => setCustomerMode("client")}>{t("customerLinks.fromClients")}</button><button type="button" aria-pressed={customerMode === "existing"} onClick={() => setCustomerMode("existing")}>{t("creditCheckout.existing")}</button><button type="button" aria-pressed={customerMode === "new"} disabled={!creditOperations.add} onClick={() => setCustomerMode("new")}><IoPersonAddOutline size={19} />{t("creditCheckout.new")}</button></div>
+              {customerMode === "client" ? <CustomerLinkPicker context="cashier" value={clientId} allowCreate={creditOperations.add} showDebt onChange={row => setClientId(row?._id || "")} /> : customerMode === "existing" ? <>
                 {loading && <p role="status">{t("common.loading")}</p>}
                 {loadError && <div className="checkout-error" role="alert"><p>{t("creditCheckout.loadFailed")}</p><button type="button" onClick={() => setReload(value => value + 1)}>{t("creditCheckout.retryLoad")}</button></div>}
                 <label className="checkout-field" htmlFor="checkout-customer">{t("creditCheckout.customer")}<select id="checkout-customer" required={!pending} disabled={loading || loadError} value={customerId} onChange={event => setCustomerId(event.target.value)}><option value="">{t("creditCheckout.chooseCustomer")}</option>{pending?.customerId && !customers.some(entry => entry._id === pending.customerId) && <option value={pending.customerId}>{t("creditCheckout.selectedCustomer")}</option>}{customers.map(entry => <option key={entry._id} value={entry._id}>{entry.name}{entry.phone ? ` — ${entry.phone}` : ""}</option>)}</select></label>
@@ -97,7 +100,7 @@ export default function CheckoutDialog({ cart, total, discount, received, user, 
         {mode === "credit" && !creditAllowed && <p role="alert" className="checkout-error">{t("creditAudit.accessDenied")}</p>}
         {error && <p role="alert" className="checkout-error">{error}</p>}
       </div>
-      <footer><button type="button" disabled={locked} onClick={mode === "choose" || mode === "credit" && !creditAllowed ? close : () => { setMode("choose"); setError(""); }}>{t(mode === "choose" ? "common.cancel" : "creditCheckout.back")}</button>{mode !== "choose" && <button type="submit" data-confirm-checkout disabled={busy || (mode === "credit" && (!creditAllowed || !pending && (invalidPaid || (customerMode === "existing" && (!customerId || loading || loadError)))))}>{t(busy ? "creditCheckout.saving" : pending ? "creditCheckout.resume" : mode === "cash" ? "cashier.confirmSale" : "creditCheckout.confirmCredit")}</button>}</footer>
+      <footer><button type="button" disabled={locked} onClick={mode === "choose" || mode === "credit" && !creditAllowed ? close : () => { setMode("choose"); setError(""); }}>{t(mode === "choose" ? "common.cancel" : "creditCheckout.back")}</button>{mode !== "choose" && <button type="submit" data-confirm-checkout disabled={busy || (mode === "credit" && (!creditAllowed || !pending && (invalidPaid || (customerMode === "existing" && (!customerId || loading || loadError)) || customerMode === "client" && !clientId)))}>{t(busy ? "creditCheckout.saving" : pending ? "creditCheckout.resume" : mode === "cash" ? "cashier.confirmSale" : "creditCheckout.confirmCredit")}</button>}</footer>
     </form>
   </dialog>;
 }

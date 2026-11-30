@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../config/api.js';
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import axios from "axios";
 
@@ -8,7 +9,7 @@ export const AddFournisseur = createAsyncThunk(
     const Token = localStorage.getItem("token");
     try {
       const res = await axios.post(
-        "http://localhost:7000/Fournisseur/Add",
+        `${API_BASE_URL}/Fournisseur/Add`,
         fournisseur,
         {
           headers: {
@@ -32,7 +33,7 @@ export const GetAllFournisseur = createAsyncThunk(
     const Token = localStorage.getItem("token");
     try {
       const res = await axios.get(
-        "http://localhost:7000/Fournisseur/Get",
+        `${API_BASE_URL}/Fournisseur/Get`,
         {
           headers: {
             Authorization: `Bearer ${Token}`,
@@ -53,7 +54,7 @@ export const DeleteFournisseur = createAsyncThunk(
     const Token = localStorage.getItem("token");
     try {
       const res = await axios.delete(
-        `http://localhost:7000/Fournisseur/Delete/${id}`,
+        `${API_BASE_URL}/Fournisseur/Delete/${id}`,
         {
           headers: {
             Authorization: `Bearer ${Token}`,
@@ -78,7 +79,7 @@ export const UpdateFournisseur = createAsyncThunk(
     
     try {
       const res = await axios.patch(
-        `http://localhost:7000/Fournisseur/Update/${data.IdUpdate}`,
+        `${API_BASE_URL}/Fournisseur/Update/${data.IdUpdate}`,
         {
           name,
           email,

@@ -1,5 +1,6 @@
+import { API_BASE_URL } from '../../config/api.js';
 import axios from 'axios';
-const api=(import.meta.env.VITE_API_URL||'http://localhost:7000')+'/owner-debts';
+const api=(API_BASE_URL)+'/owner-debts';
 const config=(token,signal)=>({headers:{Authorization:'Bearer '+token},...(signal?{signal}:{})});
 export const loadOwnerDebts=(token,signal)=>axios.get(api,config(token,signal)).then(result=>result.data);
 export const saveOwnerDebt=(token,input,requestId)=>axios.post(api,{...input,requestId},config(token)).then(result=>result.data);

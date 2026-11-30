@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../../config/api.js';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSelector } from 'react-redux';
@@ -53,7 +54,7 @@ function SearchDialog({ token, role, user, onClose }) {
     if (!ready || group === 'pages') return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      axios.get((import.meta.env.VITE_API_URL || 'http://localhost:7000') + '/search', { params: { q: trimmed, ...(group ? { group } : {}) }, signal: controller.signal, headers: { Authorization: 'Bearer ' + token }, timeout: 12000 })
+      axios.get((API_BASE_URL) + '/search', { params: { q: trimmed, ...(group ? { group } : {}) }, signal: controller.signal, headers: { Authorization: 'Bearer ' + token }, timeout: 12000 })
         .then(({ data }) => {
           if (!Array.isArray(data.groups) || !Array.isArray(data.availableGroups)) throw new Error('Invalid search response');
           if (!controller.signal.aborted) setResult({ ...data, query: trimmed, group, attempt, permissions });

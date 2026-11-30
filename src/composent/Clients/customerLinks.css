@@ -1,0 +1,10 @@
+.customer-link-picker { display: grid; gap: .6rem; min-width: 0; padding: 1rem; border: 1px solid #bfdbfe; border-radius: 1rem; background: #eff6ff; color: #1e3a8a; }
+.customer-link-picker > label { font-size: .875rem; font-weight: 700; }
+.customer-link-picker > select { width: 100%; min-width: 0; padding: .85rem; border: 1px solid #cbd5e1; border-radius: .75rem; background: white; color: #0f172a; font-size: .875rem; }
+.customer-link-picker > select:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.customer-link-picker > select:disabled { opacity: .65; }
+.customer-link-picker > p { margin: 0; font-size: .8rem; line-height: 1.7; }
+.customer-link-picker > p button { text-decoration: underline; font-weight: 700; }
+.checkout-customer-tabs { flex-wrap: wrap; }
+.dark .customer-link-picker { border-color: #1e40af; background: #172554; color: #bfdbfe; }
+.dark .customer-link-picker > select { background: #0f172a; color: #f1f5f9; border-color: #475569; }

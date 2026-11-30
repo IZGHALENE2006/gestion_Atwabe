@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../config/api.js';
   import { createSlice } from "@reduxjs/toolkit";
   import { createAsyncThunk } from "@reduxjs/toolkit";
   import axios from "axios";
@@ -6,7 +7,7 @@
   export const addEmploye = createAsyncThunk("addEmploye",async(Employe,{rejectWithValue})=>{
     const Token = localStorage.getItem("token")
     try{
-          const res = await axios.post("http://localhost:7000/Employe/add",Employe,{
+          const res = await axios.post(`${API_BASE_URL}/Employe/add`,Employe,{
           headers:{
               Authorization:`Bearer ${Token}`
           }
@@ -23,7 +24,7 @@
   export const GetAllEmploye = createAsyncThunk("GetAllEmploye",async(_,{rejectWithValue})=>{
     const Token = localStorage.getItem("token")
     try{
-          const res = await axios.get("http://localhost:7000/Employe/get",{
+          const res = await axios.get(`${API_BASE_URL}/Employe/get`,{
           headers:{
               Authorization:`Bearer ${Token}`
           }
@@ -45,7 +46,7 @@
     
     
     try{
-          const res = await axios.delete(`http://localhost:7000/Employe/Delete/${iditem}`,{
+          const res = await axios.delete(`${API_BASE_URL}/Employe/Delete/${iditem}`,{
           headers:{
               Authorization:`Bearer ${Token}`
           }
@@ -67,7 +68,7 @@
       
       
       try{
-            const res = await axios.put(`http://localhost:7000/Employe/Update/${id}`,data.newinfoEmp,{
+            const res = await axios.put(`${API_BASE_URL}/Employe/Update/${id}`,data.newinfoEmp,{
             headers:{
                 Authorization:`Bearer ${Token}`
             }

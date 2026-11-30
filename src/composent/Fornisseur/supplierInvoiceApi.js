@@ -1,7 +1,8 @@
+import { API_BASE_URL } from '../../config/api.js';
 import axios from "axios";
 
 const config = (signal) => ({ headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }, signal });
-const url = (id) => `http://localhost:7000/Fournisseur/${encodeURIComponent(id)}/invoices`;
+const url = (id) => `${API_BASE_URL}/Fournisseur/${encodeURIComponent(id)}/invoices`;
 
 export const getSupplierInvoices = async (id, signal) => (await axios.get(url(id), config(signal))).data;
 export const addSupplierInvoice = async (id, data) => (await axios.post(url(id), data, config())).data;

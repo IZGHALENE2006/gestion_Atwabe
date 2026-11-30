@@ -24,7 +24,7 @@ const Dialog = ({ isOpen, onClose, title, children, width, bgcolor }) => {
       >
         <div className="dialog-header">
           <h3 className="tracking-wide font-semibold text-xl">{title || t("dialog.title")}</h3>
-          <button className="close-btn scale-150" onClick={onClose} aria-label={t("dialog.close")}>
+          <button className="close-btn" onClick={onClose} aria-label={t("dialog.close")}>
             ×
           </button>
         </div>

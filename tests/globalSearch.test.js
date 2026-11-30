@@ -15,6 +15,11 @@ before(async () => { const { default: app } = await import('../BackEnd/app.js');
 after(async () => { await new Promise(resolve => server.close(resolve)); });
 const run = (query, patch = {}) => searchApplication({ owner: searchOwner, actorId: searchOwner, role: 'admin', query, ...patch });
 const group = (result, key) => result.groups.find(entry => entry.key === key);
+
+test('archived shop-produced products are excluded from global search', async t => {
+  const f = globalSearchFixture(t); assert.equal(group(await run('نور', { group: 'products' }), 'products').items.length, 1);
+  f.product.shopReady = { archivedAt: new Date() }; assert.equal(group(await run('نور', { group: 'products' }), 'products').items.length, 0);
+});
 async function request(path, role = 'admin', id = searchOwner) {
   const response = await fetch(origin + path, { headers: role ? { Authorization: 'Bearer ' + jwt.sign({ id, role }, process.env.JWT_SECRET) } : {} });
   return { status: response.status, data: await response.json(), cache: response.headers.get('cache-control') };

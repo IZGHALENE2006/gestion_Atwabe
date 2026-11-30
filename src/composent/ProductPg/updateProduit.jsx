@@ -95,6 +95,7 @@ function UpdateProduit(props) {
     <div className="rounded-2xl shadow-xl p-1 w-full max-w-3xl">
       <form onSubmit={handleSubmit} className="space-y-5">
         {batched && <p className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm leading-7 text-blue-800 dark:border-blue-900 dark:bg-blue-950/30 dark:text-blue-200">{t('productBatches.editHint')}</p>}
+        {currentproduit.shopReady && <p className="ready-notice">{t('shopReady.locked')}</p>}
         <ProductPhotoField
           selection={photo}
           currentImage={removeImage ? '' : currentproduit.image}
@@ -128,7 +129,7 @@ function UpdateProduit(props) {
               <IoCubeOutline className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-primary-500 transition-colors" />
               <input
                 type="number"
-                disabled={batched}
+                disabled={batched || Boolean(currentproduit.shopReady)}
                 name="quantite"
                 value={formData.quantite}
                 onChange={handleChange}
@@ -146,6 +147,7 @@ function UpdateProduit(props) {
               <IoBarcodeOutline className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-primary-500 transition-colors" />
               <input
                 required
+                disabled={Boolean(currentproduit.shopReady)}
                 name="barcode"
                 value={formData.barcode}
                 onChange={handleChange}

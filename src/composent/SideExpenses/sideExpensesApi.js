@@ -1,5 +1,6 @@
+import { API_BASE_URL } from '../../config/api.js';
 import axios from 'axios';
-const api = `${import.meta.env.VITE_API_URL || 'http://localhost:7000'}/side-expenses`;
+const api = `${API_BASE_URL}/side-expenses`;
 const headers = token => ({ Authorization: `Bearer ${token}` });
 export const loadSideExpenses = async (token, signal) => (await axios.get(api, { headers: headers(token), signal })).data;
 export const saveSideExpense = async (input, token) => (await axios.post(api, input, { headers: headers(token) })).data;

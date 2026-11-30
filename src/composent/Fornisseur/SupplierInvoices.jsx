@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../../config/api.js';
 import { useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { useSelector } from "react-redux";
@@ -38,7 +39,7 @@ function SupplierLedger({ id, token }) {
   useEffect(() => {
     if (!adding) return;
     const controller = new AbortController();
-    axios.get("http://localhost:7000/Product/Get", { signal: controller.signal, headers: { Authorization: `Bearer ${token}` } })
+    axios.get(`${API_BASE_URL}/Product/Get`, { signal: controller.signal, headers: { Authorization: `Bearer ${token}` } })
       .then((response) => setProducts(Array.isArray(response.data) ? response.data : []))
       .catch(() => { /* Manual invoice lines remain available if stock lookup fails. */ });
     return () => controller.abort();

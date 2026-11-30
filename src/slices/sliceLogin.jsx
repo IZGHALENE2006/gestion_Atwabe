@@ -1,10 +1,11 @@
+import { API_BASE_URL } from '../config/api.js';
 import { createSlice } from "@reduxjs/toolkit";
 import axios from "axios";
 import { createAsyncThunk } from "@reduxjs/toolkit";
 
 export const RegistreAdmin = createAsyncThunk('addAdmin',async(Admin,{ rejectWithValue })=>{
    try{
-  const res = await axios.post('http://localhost:7000/api/admin/register',Admin)
+  const res = await axios.post(`${API_BASE_URL}/api/admin/register`,Admin)
     return res.data
    }catch(error){
          return rejectWithValue(error.response.data.message)

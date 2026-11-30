@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../config/api.js';
 import { createSlice } from "@reduxjs/toolkit";
 import { createAsyncThunk } from "@reduxjs/toolkit";
 import axios from "axios";
@@ -6,7 +7,7 @@ import axios from "axios";
 export const AddProduct = createAsyncThunk("AddProduct",async(product,{rejectWithValue})=>{
     const Token  = localStorage.getItem('token')
     try{
-        const res = await axios.post("http://localhost:7000/Product/Add",product,{
+        const res = await axios.post(`${API_BASE_URL}/Product/Add`,product,{
             headers:{
                 Authorization:`Bearer ${Token}`
             }
@@ -22,7 +23,7 @@ export const AddProduct = createAsyncThunk("AddProduct",async(product,{rejectWit
 export const GetAllProduct = createAsyncThunk("GetPrudct",async()=>{
     const Token  = localStorage.getItem('token')
     try{
-        const res = await axios.get("http://localhost:7000/Product/Get",{
+        const res = await axios.get(`${API_BASE_URL}/Product/Get`,{
             headers:{
                 Authorization:`Bearer ${Token}`
             }
@@ -39,7 +40,7 @@ export const DeleteProduit = createAsyncThunk("DeleteProduit",async(id,{rejectWi
     console.log(id);
     
     try{
-        const res = await axios.delete(`http://localhost:7000/Product/Delete/${id}`,{
+        const res = await axios.delete(`${API_BASE_URL}/Product/Delete/${id}`,{
             headers:{
                 Authorization:`Bearer ${Token}`
             }
@@ -57,7 +58,7 @@ export const updateProduit = createAsyncThunk("UpdateProduit",async(data,{reject
    const {idupdate2} = data
     
     try{
-        const res = await axios.put(`http://localhost:7000/Product/Update/${idupdate2}`,data.formData,{
+        const res = await axios.put(`${API_BASE_URL}/Product/Update/${idupdate2}`,data.formData,{
             headers:{
                 Authorization:`Bearer ${Token}`
             }

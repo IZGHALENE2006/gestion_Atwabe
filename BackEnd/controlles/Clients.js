@@ -1,3 +1,4 @@
+import { importCreditClient } from '../utils/customerLinks.js';
 import { moduleOperationPermissions } from "../../shared/employeePermissions.js";
 import { clientCreditSummaries } from '../utils/tailoringCredit.js';
 import { clientTailoringSummaries } from '../utils/tailoringClients.js';
@@ -36,9 +37,10 @@ export async function listClients(req, res) {
 export async function addClient(req, res) {
   try {
     const { idAdmin, createdBy } = await accessFor(req, "add");
-    const input = validateClient(req.body);
-    const client = await Client.create({ ...input, idAdmin, createdBy });
-    res.status(201).json(client);
+    const creditUserId = req.body?.creditUserId;
+    const input = validateClient(req.body, { allowMissingAddress: Boolean(creditUserId) });
+    const client = creditUserId ? await importCreditClient(creditUserId, input, idAdmin, createdBy) : await Client.create({ ...input, idAdmin, createdBy });
+    res.status(201).json(creditUserId ? (await clientCreditSummaries([client], idAdmin))[0] : client);
   } catch (error) { sendError(res, error, "saveFailed"); }
 }
 
@@ -48,9 +50,9 @@ export async function updateClient(req, res) {
     if (!mongoose.isObjectIdOrHexString(req.params.id)) throw fail("notFound", 404);
     const existing = await Client.findOne({ _id: req.params.id, idAdmin });
     if (!existing) throw fail("notFound", 404);
-    const input = validateClient(req.body, { allowMissingAddress: Boolean(existing.createdFromTailoringOrderId) });
+    const input = validateClient(req.body, { allowMissingAddress: Boolean(existing.createdFromTailoringOrderId || existing.createdFromCreditAccountId) });
     let client;
-    if (existing.createdFromTailoringOrderId) { existing.set(input); client = await existing.save(); }
+    if (existing.createdFromTailoringOrderId || existing.createdFromCreditAccountId) { existing.set(input); client = await existing.save(); }
     else client = await Client.findOneAndUpdate({ _id: req.params.id, idAdmin }, { $set: input }, { new: true, runValidators: true });
     if (!client) throw fail("notFound", 404);
     res.json(client);

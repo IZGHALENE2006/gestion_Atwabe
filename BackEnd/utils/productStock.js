@@ -36,6 +36,7 @@ export async function changeProductStock(stock, owner, { operationId, release = 
       batch.quantite += direction * allocation.qty;
     }
     const quantity = Number(product.quantite) + direction * stock.qty;
+    if (product.shopReady && (product.shopReady.archivedAt || quantity > 1)) throw batchFail('readyStockLocked', 409);
     if (!Number.isSafeInteger(quantity) || quantity < 0) throw batchFail('productBatchStockChanged', 409);
     const scope = { _id: product._id, idAdmin: owner, ...productVersionScope(product), quantite: product.quantite,
       stockBatches: hasProductBatches(product) ? product.stockBatches : { $exists: false },

@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../config/api.js';
 import { createSlice } from "@reduxjs/toolkit";
 import { createAsyncThunk } from "@reduxjs/toolkit";
 import axios from "axios";
@@ -5,7 +6,7 @@ import axios from "axios";
 //Login Admin 
 export const Loginuser = createAsyncThunk('LoginAdmin',async({role,data},{rejectWithValue})=>{
     try{
-      const url = role ==='admin'?"http://localhost:7000/api/admin/Login":"http://localhost:7000/Employe/Login"
+      const url = role ==='admin'?`${API_BASE_URL}/api/admin/Login`:`${API_BASE_URL}/Employe/Login`
         const res = await axios.post(url,data)
         return res.data
     }catch(error){
@@ -25,7 +26,7 @@ export const getMe = createAsyncThunk(
       const token = localStorage.getItem("token");
 
       const res = await axios.get(
-        "http://localhost:7000/user/getMe",
+        `${API_BASE_URL}/user/getMe`,
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -49,7 +50,7 @@ export const getMe = createAsyncThunk(
       console.log(data);
       
       try{
-            const res = await axios.post("http://localhost:7000/addVentes",data,{
+            const res = await axios.post(`${API_BASE_URL}/addVentes`,data,{
             headers:{
                 Authorization:`Bearer ${Token}`
            
@@ -67,7 +68,7 @@ export const getMe = createAsyncThunk(
 export const UpdatePassword= createAsyncThunk("UpdatePassword",async(data,{rejectWithValue})=>{
       const Token = localStorage.getItem("token")
       try{
-            const res = await axios.post("http://localhost:7000/api/admin/UpdatePassword",data,{
+            const res = await axios.post(`${API_BASE_URL}/api/admin/UpdatePassword`,data,{
             headers:{
                 Authorization:`Bearer ${Token}`
            
@@ -86,7 +87,7 @@ export const UpdatePassword= createAsyncThunk("UpdatePassword",async(data,{rejec
 export const addCreditVente = createAsyncThunk("sales/addCredit", async (payload, { rejectWithValue }) => {
   try {
     const response = await axios.post(
-      `${import.meta.env.VITE_API_URL || "http://localhost:7000"}/addVentes/credit`, payload,
+      `${API_BASE_URL}/addVentes/credit`, payload,
       { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } }
     );
     return response.data;

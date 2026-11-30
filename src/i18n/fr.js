@@ -1,3 +1,5 @@
+import { shopReadyFrench } from './shopReadyProducts.js';
+import { customerLinksFrench } from './customerLinks.js';
 import { landingFrench } from './landing.js';
 import { customerDebtFrench } from './customerDebt.js';
 import { clientTailoringFrench } from './clientTailoring.js';
@@ -26,7 +28,9 @@ import { sfifaStockFrench } from "./sfifaStock.js";
 
 import { globalSearchFrench } from './globalSearch.js';
 export default {
+  shopReady: shopReadyFrench,
   customerDebt: customerDebtFrench,
+      customerLinks: customerLinksFrench,
   adminRecovery: adminRecoveryFrench,
   ownerDebts: ownerDebtsFrench,
   globalSearch: globalSearchFrench,
@@ -474,6 +478,7 @@ export default {
     "darkMode": "Mode sombre",
     "lightMode": "Mode clair"
   },
+  responsive: { openMenu: 'Ouvrir le menu', closeMenu: 'Fermer le menu', toggleMenu: 'Développer ou réduire le menu', navigation: 'Navigation principale' },
   "nav": {
     "dashboard": "Tableau de bord",
     "categories": "Catégories",

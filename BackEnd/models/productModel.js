@@ -1,3 +1,4 @@
+import { shopReadySchema } from './shopReadySchema.js';
     import mongoose from 'mongoose'
     import { productBatchSchema } from './productBatchSchema.js';
 
@@ -11,6 +12,7 @@
             name:String,
             image:{ type:String, default:"" },
             quantite:Number,
+            shopReady: { type: shopReadySchema, default: undefined },
             stockBatches: { type: [productBatchSchema], default: undefined },
             creditStockDebits: { type: [mongoose.Schema.Types.ObjectId], default: undefined },
             barcode:String,
@@ -33,4 +35,5 @@
         
     }
     )
+    ProductShema.index({ idAdmin: 1, 'shopReady.sourceKey': 1 }, { unique: true, partialFilterExpression: { 'shopReady.sourceKey': { $type: 'string' } } });
     export default mongoose.model("Products",ProductShema)

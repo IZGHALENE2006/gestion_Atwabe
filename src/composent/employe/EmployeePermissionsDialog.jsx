@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../../config/api.js';
 import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -20,7 +21,7 @@ function EmployeePermissionsDialog({ employee, onClose }) {
     event.preventDefault(); if (savingRef.current) return;
     savingRef.current = true; setSaving(true); setError("");
     try {
-      await axios.put(`${import.meta.env.VITE_API_URL || "http://localhost:7000"}/Employe/${encodeURIComponent(employee._id)}/permissions`, value, { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } });
+      await axios.put(`${API_BASE_URL}/Employe/${encodeURIComponent(employee._id)}/permissions`, value, { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } });
       dispatch(GetAllEmploye()); toast.success(t("employeePermissions.saved")); savingRef.current = false; close();
     } catch { setError("saveFailed"); }
     finally { savingRef.current = false; setSaving(false); }

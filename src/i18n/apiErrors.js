@@ -1,5 +1,8 @@
+import { shopReadyArabic } from './shopReadyProducts.js';
 const batchErrors = ['productBatchBarcodeReserved','productBatchRequired','productBatchInvalid','productBatchUnavailable','productBatchStockChanged','productBatchEditLocked','productRestockInvalidRequest','productRestockInvalidQuantity','productRestockInvalidDetails','productRestockRequestConflict','productRestockLimit','productRestockFailed','productCheckoutPending','productCheckoutFailed'];
 const keys = {
+  ...Object.fromEntries(Object.keys(shopReadyArabic.errors).map(code => [code, 'shopReady.errors.' + code])),
+  ...Object.fromEntries(['customerLinkInvalid','customerLinkUnavailable','customerLinkAmbiguous','customerLinkConflict','customerLinkCreateForbidden'].map(code => [code, 'customerLinks.' + code])),
   ...Object.fromEntries(['recoveryCodeRequired', 'recoveryCodeLength', 'recoveryCodeMismatch', 'recoveryInvalid', 'recoveryExpired', 'recoverySaveConflict', 'recoveryRateLimited'].map(code => [code, 'adminRecovery.' + code])),
   passwordFieldsRequired: 'changePassword.allRequired',
   passwordTooShort: 'changePassword.tooShort',

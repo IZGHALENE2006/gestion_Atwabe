@@ -1,7 +1,8 @@
+import { API_BASE_URL } from '../config/api.js';
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import axios from "axios";
 
-const API_URL = `${import.meta.env.VITE_API_URL || "http://localhost:7000"}/usercridite`;
+const API_URL = `${API_BASE_URL}/usercridite`;
 
 const getAuthConfig = () => {
   const token = localStorage.getItem("token");
