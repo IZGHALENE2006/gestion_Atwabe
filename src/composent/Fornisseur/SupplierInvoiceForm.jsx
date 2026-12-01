@@ -1,15 +1,16 @@
+import { createRequestId } from '../../../shared/requestId.js';
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { IoAddOutline, IoTrashOutline } from "react-icons/io5";
 import { calculateSupplierInvoice, localInvoiceDate } from "../../../shared/supplierInvoices.js";
 import { supplierInvoiceError } from "./supplierInvoiceApi.js";
 
-const blankLine = () => ({ key: crypto.randomUUID(), productId: null, name: "", quantity: 1, unitPrice: "" });
+const blankLine = () => ({ key: createRequestId(), productId: null, name: "", quantity: 1, unitPrice: "" });
 const inputClass = "w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 dark:border-slate-700 dark:bg-slate-800";
 
 export default function SupplierInvoiceForm({ products, onSave, onCancel }) {
   const { t } = useTranslation();
-  const [requestId] = useState(() => crypto.randomUUID());
+  const [requestId] = useState(() => createRequestId());
   const [reference, setReference] = useState("");
   const [invoiceDate, setInvoiceDate] = useState(localInvoiceDate);
   const [items, setItems] = useState(() => [blankLine()]);

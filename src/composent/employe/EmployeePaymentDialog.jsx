@@ -1,3 +1,4 @@
+import { createRequestId } from '../../../shared/requestId.js';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { payrollDay, validateEmployeePayment } from '../../../shared/employeePayroll.js';
@@ -13,7 +14,7 @@ export default function EmployeePaymentDialog({ employee, month, onClose, onSave
     let input;
     try { input = validateEmployeePayment(form); } catch { setError('employeePayroll.errors.employeePaymentInvalid'); return; }
     const fingerprint = JSON.stringify(input);
-    if (requestRef.current?.fingerprint !== fingerprint) requestRef.current = { fingerprint, id: crypto.randomUUID() };
+    if (requestRef.current?.fingerprint !== fingerprint) requestRef.current = { fingerprint, id: createRequestId() };
     savingRef.current = true; setSaving(true); setError('');
     try { const result = await employeePayrollRequest(employee._id, 'payments', { ...input, requestId: requestRef.current.id }); onSaved(result.payment); }
     catch (failure) { setError(employeePayrollError(failure)); onReload(); }

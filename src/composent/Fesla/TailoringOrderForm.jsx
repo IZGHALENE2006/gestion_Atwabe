@@ -1,3 +1,4 @@
+import { createRequestId } from '../../../shared/requestId.js';
 import TailoringClientPicker from "./TailoringClientPicker.jsx";
 import TailoringCreditChoice from "./TailoringCreditChoice.jsx";
 import { creditDeliveryDepositValid } from "../../../shared/tailoringCredit.js";
@@ -19,7 +20,7 @@ import DjellabaSettingsDialog from "./DjellabaSettingsDialog.jsx";
 import { saveTailoringOrder, loadDjellabaCostSettings } from "./feslaApi.js";
 import TailoringOrderItemForm from "./TailoringOrderItemForm.jsx";
 
-const newItem = garmentType => ({ lineId: crypto.randomUUID().replaceAll("-", "").slice(0, 24), price: "", fourFille: false, discount: { type: "amount", value: "" }, fabricSource: "client", fabricType: "", fabricColor: "", fabricId: "", colorId: "", fabricPieceId: "", ...(garmentType === "shirts" ? { shirtType: "" } : garmentType === "trousers" ? { trouserType: "regular", fabricMeters: "" } : { fabricMeters: "", sfifa: { width: "thin", style: "fabric", color1: "", color2: "" } }), selection: null, removeImage: false });
+const newItem = garmentType => ({ lineId: createRequestId().replaceAll("-", "").slice(0, 24), price: "", fourFille: false, discount: { type: "amount", value: "" }, fabricSource: "client", fabricType: "", fabricColor: "", fabricId: "", colorId: "", fabricPieceId: "", ...(garmentType === "shirts" ? { shirtType: "" } : garmentType === "trousers" ? { trouserType: "regular", fabricMeters: "" } : { fabricMeters: "", sfifa: { width: "thin", style: "fabric", color1: "", color2: "" } }), selection: null, removeImage: false });
 const fieldId = name => `fesla-${name.replaceAll(".", "-")}`;
 function Field({ name, label, error, children }) {
   const { t } = useTranslation();
@@ -121,7 +122,7 @@ export default function TailoringOrderForm({ order, garmentType: sectionType = "
     const files = data.items.map(item => item.selection?.file);
     if (files.reduce((sum, file) => sum + (file?.size || 0), 0) > 25 * 1024 * 1024) { setError("imagesTotalTooLarge"); return; }
     const fingerprint = JSON.stringify(input);
-    if (!order && (submissionRef.current?.fingerprint !== fingerprint || files.some((file, index) => file !== submissionRef.current?.files[index]))) submissionRef.current = { fingerprint, files, requestId: crypto.randomUUID() };
+    if (!order && (submissionRef.current?.fingerprint !== fingerprint || files.some((file, index) => file !== submissionRef.current?.files[index]))) submissionRef.current = { fingerprint, files, requestId: createRequestId() };
     savingRef.current = true; setSaving(true); setError(""); setFields({});
     try {
       const saved = await saveTailoringOrder(input, data.items, false, token, order, submissionRef.current?.requestId);

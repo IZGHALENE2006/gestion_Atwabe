@@ -1,3 +1,4 @@
+import { createRequestId } from '../../../shared/requestId.js';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IoCloseOutline, IoAddOutline, IoCashOutline, IoTimeOutline } from 'react-icons/io5';
@@ -11,7 +12,7 @@ function DebtDialog({title,onClose,busy=false,children}){
  return <dialog ref={dialog} className="od-dialog" dir={i18n.dir()} aria-labelledby="owner-debt-dialog-title" onCancel={event=>{event.preventDefault();if(!busy)onClose();}}><header className="od-dialog-header"><h2 id="owner-debt-dialog-title">{title}</h2><button type="button" className="od-close" disabled={busy} onClick={onClose} aria-label={t('ownerDebts.close')}><IoCloseOutline/></button></header>{children}</dialog>;
 }
 const failureCode=error=>error.response?.data?.message||'saveFailed';
-function requestFor(ref,input){const fingerprint=JSON.stringify(input);if(ref.current?.fingerprint!==fingerprint)ref.current={fingerprint,id:crypto.randomUUID()};return ref.current.id;}
+function requestFor(ref,input){const fingerprint=JSON.stringify(input);if(ref.current?.fingerprint!==fingerprint)ref.current={fingerprint,id:createRequestId()};return ref.current.id;}
 function FieldError({fields,name}){const {t}=useTranslation();return fields[name]?<p id={'od-'+name+'-error'} className="od-field-error">{t('ownerDebts.errors.'+fields[name])}</p>:null;}
 
 export function OwnerDebtForm({token,onClose,onSaved}){

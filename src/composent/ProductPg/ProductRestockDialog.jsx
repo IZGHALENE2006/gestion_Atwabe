@@ -1,3 +1,4 @@
+import { createRequestId } from '../../../shared/requestId.js';
 import { API_BASE_URL } from '../../config/api.js';
 import { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
@@ -21,7 +22,7 @@ export default function ProductRestockDialog({ product: initialProduct, onClose 
   const [recovery] = useState(() => { try { return JSON.parse(sessionStorage.getItem(storageKey) || 'null'); } catch { return null; } });
   const latest = productBatches(product).at(-1);
   const [form, setForm] = useState(() => recovery || ({ quantite: '', prix_achat: latest.prix_achat ?? '', prix_vente_base: latest.prix_vente, prix_gros_base: latest.prix_gros ?? "", frais_total: '', fournisseur: latest.fournisseur || '', note: '' }));
-  const [requestId] = useState(() => recovery?.requestId || crypto.randomUUID()), [busy, setBusy] = useState(false), [pending, setPending] = useState(recovery), [error, setError] = useState('');
+  const [requestId] = useState(() => recovery?.requestId || createRequestId()), [busy, setBusy] = useState(false), [pending, setPending] = useState(recovery), [error, setError] = useState('');
   const dialog = useRef(null), guard = useRef(false), locked = busy || Boolean(pending);
   useEffect(() => { const element = dialog.current; element.showModal(); return () => element.close(); }, []);
   const close = () => { if (!busy) onClose(); };

@@ -6,7 +6,7 @@ import { tailoringMeasurementText } from "./tailoringMeasurementText.js";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { IoTrashOutline } from "react-icons/io5";
-import { tailoringUsesSfifa, TAILORING_TROUSER_TYPES, SFIFA_STYLES, SFIFA_WIDTHS, TAILORING_SOURCES } from "../../../shared/tailoring.js";
+import { tailoringUsesSfifa, TAILORING_TROUSER_TYPES, SFIFA_STYLE_OPTIONS, SFIFA_WIDTHS, TAILORING_SOURCES } from "../../../shared/tailoring.js";
 import DjellabaCostBreakdown from "./DjellabaCostBreakdown.jsx";
 import TrouserFabricCost from "./TrouserFabricCost.jsx";
 import TailoringPhotoField from "./TailoringPhotoField.jsx";
@@ -26,7 +26,6 @@ export default function TailoringOrderItemForm({ basePrice, canDiscount, fourFil
   const savedColor = savedFabric && savedItem.colorId === item.colorId;
   const colors = chosenFabric?.colors || [];
   const pieces = colors.find(color => color._id === item.colorId)?.pieces || [];
-  const twoColors = ["twoTone", "gradient"].includes(item.sfifa?.style);
   const selection = item.selection, removed = item.removeImage, saving = disabled;
   const inputClass = "w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-primary-500 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800";
   const props = name => ({ id: fieldId(index, name), className: inputClass, "aria-invalid": Boolean(fields[name]), "aria-describedby": fields[name] ? fieldId(index, name) + "-error" : undefined });
@@ -63,9 +62,8 @@ export default function TailoringOrderItemForm({ basePrice, canDiscount, fourFil
       {withSfifa && <fieldset disabled={saving} className="grid min-w-0 gap-4 rounded-xl border border-slate-200 p-4 sm:grid-cols-2 dark:border-slate-700">
         <legend className="px-2 text-sm font-bold">{t("fesla.sfifa")}</legend>
         <Field index={index} name="sfifa.width" label={t("fesla.sfifaWidth")} error={fields["sfifa.width"]}><select {...props("sfifa.width")} value={item.sfifa.width} onChange={(event) => trim({ width: event.target.value, ...(item.sfifa.stock ? { stock: { stockId: "", variantId: "", meters: item.sfifa.stock.meters } } : {}) })}>{SFIFA_WIDTHS.map((width) => <option key={width} value={width}>{t(`fesla.widths.${width}`)}</option>)}</select></Field>
-        <Field index={index} name="sfifa.style" label={t("fesla.sfifaStyle")} error={fields["sfifa.style"]}><select {...props("sfifa.style")} disabled={Boolean(item.sfifa.stock)} value={item.sfifa.style} onChange={(event) => trim({ style: event.target.value, color1: "", color2: "" })}>{SFIFA_STYLES.map((style) => <option key={style} value={style}>{t(`fesla.styles.${style}`)}</option>)}</select></Field>
+        <Field index={index} name="sfifa.style" label={t("fesla.sfifaStyle")} error={fields["sfifa.style"]}><select {...props("sfifa.style")} disabled={Boolean(item.sfifa.stock)} value={item.sfifa.style === "twoTone" ? "gradient" : item.sfifa.style} onChange={(event) => trim({ style: event.target.value, color1: "", color2: "" })}>{SFIFA_STYLE_OPTIONS.map((style) => <option key={style} value={style}>{t(`fesla.styles.${style}`)}</option>)}</select></Field>
         <TailoringSfifaPicker token={token} index={index} sfifa={item.sfifa} savedStock={order?.sfifaStock?.rows.find(row => row.lineId === item.lineId)} fields={fields} disabled={saving} onChange={sfifa => patch({ sfifa })} />
-        {twoColors && <><Field index={index} name="sfifa.color1" label={t("fesla.color1")} error={fields["sfifa.color1"]}><input {...props("sfifa.color1")} value={item.sfifa.color1} onChange={(event) => trim({ color1: event.target.value })} maxLength={120} placeholder={t("fesla.colorPlaceholder")} required={!item.sfifa.stock && item.sfifa.style !== "twoTone"} /></Field><Field index={index} name="sfifa.color2" label={t("fesla.color2")} error={fields["sfifa.color2"]}><input {...props("sfifa.color2")} value={item.sfifa.color2} onChange={(event) => trim({ color2: event.target.value })} maxLength={120} placeholder={t("fesla.colorPlaceholder")} required={!item.sfifa.stock && item.sfifa.style !== "twoTone"} /></Field></>}
       </fieldset>}
     {withSfifa && <DjellabaCostBreakdown showProfit={showProfit} pricingVersion={pricingVersion} garmentType={garmentType} costs={costPreview} meters={item.fabricMeters} />}
     {trousers && <TrouserFabricCost cost={costPreview} meters={item.fabricMeters} />}

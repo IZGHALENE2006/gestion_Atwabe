@@ -1,3 +1,4 @@
+import { createRequestId } from '../../../shared/requestId.js';
 import { useSearchParams } from 'react-router-dom';
 import useSearchTarget from "../../hooks/useSearchTarget.js";
 import { useEffect, useRef, useState } from 'react';
@@ -63,7 +64,7 @@ function ExpenseTypeDialog({ token, items, initialType = '', initialMonth, onSav
     let input;
     try { input = validateSideExpense(submissionRef.current || { type, otherName, amount, month }); }
     catch (failure) { setFields(failure.fields || {}); setError('invalidExpense'); return; }
-    const request = submissionRef.current || { type: input.type, otherName: input.otherName, amount: (input.amountCents / 100).toFixed(2), month: input.month, requestId: crypto.randomUUID() };
+    const request = submissionRef.current || { type: input.type, otherName: input.otherName, amount: (input.amountCents / 100).toFixed(2), month: input.month, requestId: createRequestId() };
     try { keepPendingExpense(token, request); }
     catch { setError('storageFailed'); return; }
     submissionRef.current = request;

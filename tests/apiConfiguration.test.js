@@ -33,9 +33,11 @@ const modules = {
   credit: 'slices/SliceCridite.jsx',
 };
 
-async function withConfiguration(environment, check) {
+async function withConfiguration(environment, check, location) {
   const directory = fs.mkdtempSync(path.join(root, 'tests', '.api-config-'));
   const output = path.join(directory, 'bundle.mjs');
+  const previousLocation = Object.getOwnPropertyDescriptor(globalThis, 'location');
+  if (location) Object.defineProperty(globalThis, 'location', { configurable: true, value: location });
   const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true, value: { getItem: () => 'test-token' },
@@ -51,6 +53,8 @@ async function withConfiguration(environment, check) {
     });
     await check(await import(pathToFileURL(output).href));
   } finally {
+    if (previousLocation) Object.defineProperty(globalThis, 'location', previousLocation);
+    else delete globalThis.location;
     if (previousStorage) Object.defineProperty(globalThis, 'localStorage', previousStorage);
     else delete globalThis.localStorage;
     assert.ok(directory.startsWith(path.join(root, 'tests', '.api-config-')));
@@ -65,6 +69,25 @@ test('the default API address and upload URLs remain compatible', async () => {
     assert.equal(images.productImageUrl('https://example.com/image.jpg'), '');
     assert.equal(logos.invoiceLogoUrl('/other/logo.png'), '');
   });
+});
+
+test('default API and uploaded images follow localhost, LAN hosts and IPv6 page addresses', async () => {
+  for (const hostname of ['localhost', '127.0.0.1', '192.168.1.42', '[::1]']) {
+    await withConfiguration({}, async ({ config, images }) => {
+      const base = 'http://' + hostname + ':7000';
+      assert.equal(config.API_BASE_URL, base);
+      assert.equal(images.productImageUrl('/uploads/products/example.png'), base + '/uploads/products/example.png');
+    }, { hostname, protocol: 'http:' });
+  }
+});
+
+test('an explicit API address overrides the page host, and HTTPS pages retain their protocol by default', async () => {
+  await withConfiguration({ VITE_API_URL: 'http://192.168.1.10:7001///' }, async ({ config }) => {
+    assert.equal(config.API_BASE_URL, 'http://192.168.1.10:7001');
+  }, { hostname: '192.168.1.42', protocol: 'http:' });
+  await withConfiguration({}, async ({ config }) => {
+    assert.equal(config.API_BASE_URL, 'https://stock.example:7000');
+  }, { hostname: 'stock.example', protocol: 'https:' });
 });
 
 test('one LAN address routes API helpers, legacy Redux calls and uploads to the same server', async () => {

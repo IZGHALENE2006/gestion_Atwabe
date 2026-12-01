@@ -7,6 +7,8 @@ import { normalizeTailoringBarcode, tailoringOrderBarcode } from "./tailoringBar
 export const TAILORING_SOURCES = ["shop", "client"];
 export const SFIFA_WIDTHS = ["thin", "thick"];
 export const SFIFA_STYLES = ["fabric", "twoTone", "gradient"];
+// twoTone remains valid for saved orders and double-color inventory links.
+export const SFIFA_STYLE_OPTIONS = ["fabric", "gradient"];
 export const MAX_TAILORING_ITEMS = 50;
 export const TAILORING_GARMENT_TYPES = ["djellaba", "trousers", "shirts", "jabador", "malakiya"];
 export const TAILORING_SFIFA_GARMENT_TYPES = ["djellaba", "jabador", "malakiya"];
@@ -104,8 +106,8 @@ function validateSingleTailoringOrder(input) {
     if (!SFIFA_WIDTHS.includes(width)) fields["sfifa.width"] = "invalidWidth";
     if (!SFIFA_STYLES.includes(style)) fields["sfifa.style"] = "invalidStyle";
     const twoColors = ["twoTone", "gradient"].includes(style);
-    const color1 = twoColors ? text(trim.color1, "sfifa.color1", style !== "twoTone" && !trim.stock) : "";
-    const color2 = twoColors ? text(trim.color2, "sfifa.color2", style !== "twoTone" && !trim.stock) : "";
+    const color1 = twoColors ? text(trim.color1, "sfifa.color1") : "";
+    const color2 = twoColors ? text(trim.color2, "sfifa.color2") : "";
     let stock;
     try { stock = validateTailoringSfifaSelection(trim.stock); } catch (error) { Object.assign(fields, error.fields); }
     sfifa = { width, style, color1, color2, ...(stock ? { stock } : {}) };

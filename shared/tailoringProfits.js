@@ -9,13 +9,18 @@ export function createTailoringDeliveryFinancials(order) {
   return { revenueAmount: revenue === null ? null : revenue / 100, expenseAmount: expense === null ? null : expense / 100, garmentCount: tailoringOrderItems(order).length };
 }
 export function tailoringDeliveryAmounts(order) {
-  if (!order?.deliveredAt || !Number.isFinite(new Date(order.deliveredAt).getTime())) return null;
+  if ((!order?.deliveryBatches?.length && !order?.deliveredAt) || !Number.isFinite(new Date(order.deliveredAt || order.deliveryBatches?.[0]?.deliveredAt).getTime())) return null;
   const snapshot = order.deliveryFinancials || createTailoringDeliveryFinancials(order);
   const revenue = tailoringMoneyCents(snapshot.revenueAmount), expense = tailoringMoneyCents(snapshot.expenseAmount);
   return { revenueAmount: revenue === null ? null : revenue / 100, expenseAmount: expense === null ? null : expense / 100, profitAmount: revenue === null || expense === null ? null : (revenue - expense) / 100, garmentCount: snapshot.garmentCount, legacy: !order.deliveryFinancials };
 }
 export function tailoringProfitEntries(orders, garmentType, { includeCancelled = false } = {}) {
   return orders.filter(order => !order.stockOperation).filter(order => garmentType === "all" ? TAILORING_GARMENT_TYPES.includes(tailoringGarmentType(order)) : tailoringGarmentType(order) === garmentType).flatMap(order => {
+    if (order.deliveryBatches?.length) return order.cancelledAt && !includeCancelled ? [] : order.deliveryBatches.map(batch => ({
+      order, orderId: String(order._id), deliveryId: batch.requestId, clientName: order.clientName, phone: order.phone, barcode: tailoringOrderBarcode(order), deliveredAt: batch.deliveredAt,
+      ...(order.cancelledAt ? { cancelledAt: order.cancelledAt, cancelledBy: order.cancelledBy } : {}),
+      ...(batch.financials.toObject?.() || batch.financials), profitAmount: batch.financials.expenseAmount === null ? null : (tailoringMoneyCents(batch.financials.revenueAmount) - tailoringMoneyCents(batch.financials.expenseAmount)) / 100, legacy: false,
+    }));
     const amounts = tailoringDeliveryAmounts(order);
     return amounts && (!order.cancelledAt || includeCancelled) ? [{ order, orderId: String(order._id), clientName: order.clientName, phone: order.phone, barcode: tailoringOrderBarcode(order), deliveredAt: order.deliveredAt, ...(order.cancelledAt ? { cancelledAt: order.cancelledAt, cancelledBy: order.cancelledBy } : {}), ...amounts }] : [];
   }).sort((a, b) => new Date(b.cancelledAt || b.deliveredAt) - new Date(a.cancelledAt || a.deliveredAt) || b.orderId.localeCompare(a.orderId));
@@ -34,7 +39,7 @@ export function summarizeTailoringProfits(entries) {
     garmentCount += entry.garmentCount;
   }
   const allUnknown = entries.length > 0 && unknownCount === entries.length;
-  return { revenueAmount: amountFromCents(revenue), expenseAmount: allUnknown ? null : amountFromCents(expense), profitAmount: allUnknown ? null : amountFromCents(profit), orderCount: entries.length, garmentCount, unknownCount };
+  return { revenueAmount: amountFromCents(revenue), expenseAmount: allUnknown ? null : amountFromCents(expense), profitAmount: allUnknown ? null : amountFromCents(profit), orderCount: new Set(entries.map(entry => entry.orderId)).size, garmentCount, unknownCount };
 }
 // The browser's local calendar is also used when displaying the delivery date.
 export function tailoringProfitPeriodKey(value = new Date(), period = "day", timeZone) {

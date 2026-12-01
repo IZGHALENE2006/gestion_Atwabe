@@ -1,3 +1,4 @@
+import { createRequestId } from '../../../shared/requestId.js';
 import FabricBulkReductionForm from "./FabricBulkReductionForm.jsx";
 import EmployeeOperation from "../permissions/EmployeeOperation.jsx";
 import { useEffect, useRef, useState } from "react";
@@ -59,7 +60,7 @@ export default function FabricReductionDialog({ fabrics, token, canReduce, onClo
     try { input = calculateFabricReduction(amount, selected.piece.meters); }
     catch (failure) { setError(failure.message); return; }
     const fingerprint = [selected.fabric._id, selected.fabric.__v, selected.color._id, selected.piece._id, input.meters].join("/");
-    if (submissionRef.current?.fingerprint !== fingerprint) submissionRef.current = { fingerprint, requestId: crypto.randomUUID() };
+    if (submissionRef.current?.fingerprint !== fingerprint) submissionRef.current = { fingerprint, requestId: createRequestId() };
     savingRef.current = true;
     setSaving(true);
     setError("");

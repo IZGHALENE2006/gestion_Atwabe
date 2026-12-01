@@ -1,3 +1,6 @@
+import { randomUUID } from 'node:crypto';
+import { tailoringDeliveredLineIds, tailoringSelectionFinancials } from '../../shared/tailoringDelivery.js';
+import { finishTailoringDeliveryPayments } from '../utils/tailoringCredit.js';
 import Client from '../models/Client.js';
 import { prepareTailoringClient, finishTailoringClient } from '../utils/tailoringClients.js';
 import { resolveTailoringClient, prepareTailoringCredit, finishTailoringCredit, publicTailoringCreditOrder, payTailoringCredit, clientCreditSummaries } from "../utils/tailoringCredit.js";
@@ -24,7 +27,7 @@ import { createTailoringReceipt, publicTailoringReceipt, tailoringPaymentReferen
 import { saveTailoringPhoto, deleteTailoringPhoto, tailoringPhotoPath } from "../utils/tailoringPhotos.js";
 
 const fail = (message, status) => Object.assign(new Error(message), { status });
-const readyTailoringOrder = async order => finishTailoringCredit(await finishTailoringClient(await resumeTailoringFabricStock(order)));
+const readyTailoringOrder = async order => finishTailoringDeliveryPayments(await finishTailoringCredit(await finishTailoringClient(await resumeTailoringFabricStock(order))));
 const publicPayment = (order, receipt, index) => ({ amount: receipt.amount, paidAt: receipt.paidAt, reference: tailoringPaymentReference(order, index), ...(receipt.actor ? { actor: receipt.actor } : {}), ...(receipt.document ? { document: publicTailoringReceipt(receipt.document) } : {}) });
 const publicOrder = async (document) => {
   const { stockOperation: _stockOperation, clientRegistration: _clientRegistration, photo, items: _items, requestId: _requestId, requestFingerprint: _fingerprint, paymentReceipts = [], deliveryPayment: _deliveryPayment, deliveryFabricItems: _deliveryFabricItems, deliveredBy: _deliveredBy, ...order } = typeof document.toObject === "function" ? document.toObject() : document;
@@ -124,7 +127,7 @@ export async function listTailoringOrders(req, res) {
     const { idAdmin, permissions } = await accessFor(req);
     const orders = await TailoringOrder.find({ idAdmin }).sort({ orderDate: -1, createdAt: -1, _id: -1 }).lean();
     const ready = [];
-    for (const row of orders) ready.push((row.stockOperation || row.creditDelivery || row.clientRegistration?.state === "prepared") ? await readyTailoringOrder(await TailoringOrder.findOne({ _id: row._id, idAdmin })) : row);
+    for (const row of orders) ready.push((row.stockOperation || row.deliveryBatches?.some(batch => batch.creditPaymentPending) || row.creditDelivery || row.clientRegistration?.state === "prepared") ? await readyTailoringOrder(await TailoringOrder.findOne({ _id: row._id, idAdmin })) : row);
     res.json({ orders: await currentSfifaViews(idAdmin, await Promise.all(ready.filter(Boolean).map(publicOrder))), permissions });
   } catch (error) { sendError(res, error, "loadFailed"); }
 }
@@ -181,10 +184,12 @@ export async function updateTailoringOrder(req, res) {
     order = await readyTailoringOrder(order);
     checkActionVersion(req, order);
     if (order.cancelledAt) throw fail("orderCancelled", 409);
+    if (order.deliveryBatches?.length && !order.deliveredAt) throw fail('partiallyDeliveredLocked', 409);
     if (order.creditDelivery || req.body.deliverOnCredit === true || req.body.deliverOnCredit === "true") throw fail("creditOrderLocked", 409);
     if (![undefined, false, true, "false", "true"].includes(req.body.removeImage)) throw fail("invalidOrder", 400);
     const previous = orderPhotos(order);
     const input = await attachPhotos(req, await orderInput(req, idAdmin, order), order, createdPhotos);
+    if (order.deliveryBatches?.length && (input.items?.length !== order.items.length || input.items.some(item => !order.items.some(old => old.lineId === item.lineId)))) throw Object.assign(fail('invalidOrder', 400), { fields: { items: 'deliveredPiecesLocked' } });
     if (!req.tailoringAccess.permissions.payment && tailoringMoneyCents(input.paidAmount) !== tailoringMoneyCents(order.paidAmount)) throw fail("forbidden", 403);
     // Preserve the prior delivery figures when an older delivered order is edited.
     if (order.deliveredAt) {
@@ -239,6 +244,7 @@ export async function addTailoringPayment(req, res) {
       if (tailoringMoneyCents(receipt.amount) !== amount) throw fail("requestConflict", 409);
       return res.json({ ...await publicOrder(order), paymentReceipt: publicPayment(order, receipt, order.paymentReceipts.indexOf(receipt)) });
     }
+    if (order.deliveryBatches?.some(batch => batch.requestId === requestId)) throw fail('requestConflict', 409);
     if (order.creditDelivery) {
       const paymentId = await payTailoringCredit(order, amount, requestId, req.tailoringAccess.creator);
       const output = await publicOrder(order);
@@ -260,59 +266,73 @@ export async function addTailoringPayment(req, res) {
 }
 export async function deliverTailoringOrder(req, res) {
   try {
-    // Older clients can still deliver without recording a payment. New clients
-    // commit the payment, receipt and delivery intent in the same order save.
     const collecting = Object.hasOwn(req.body, 'paymentAmount');
     const amount = collecting ? tailoringMoneyCents(req.body.paymentAmount) : 0;
-    const requestId = typeof req.body.requestId === 'string' ? req.body.requestId.toLowerCase() : '';
+    const suppliedId = typeof req.body.requestId === 'string' ? req.body.requestId.toLowerCase() : '';
     if (amount === null) throw fail('invalidDeliveryPayment', 400);
-    if (collecting && !/^[a-f\d]{8}-[a-f\d]{4}-4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/.test(requestId)) throw fail('invalidRequest', 400);
+    if ((collecting || req.body.lineIds !== undefined || req.body.requestId !== undefined) && !/^[a-f\d]{8}-[a-f\d]{4}-4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/.test(suppliedId)) throw fail('invalidRequest', 400);
     if (amount > 0 && !req.tailoringAccess.permissions.payment) throw fail('forbidden', 403);
     const order = await actionOrder(req);
-    if (order.cancelledAt) throw fail("orderCancelled", 409);
+    if (order.cancelledAt) throw fail('orderCancelled', 409);
     const flag = req.body.deliverOnCredit;
     const credit = tailoringCreditInput({ clientId: order.clientId ? String(order.clientId) : undefined, deliverOnCredit: flag, registerClient: !order.clientId && [true, 'true'].includes(flag) });
     const output = async saved => {
       const result = await publicOrder(saved);
-      const index = collecting ? saved.paymentReceipts.findIndex(row => row.requestId === requestId) : -1;
-      return index < 0 ? result : { ...result, paymentReceipt: publicPayment(saved, saved.paymentReceipts[index], index) };
+      const index = collecting ? saved.paymentReceipts.findIndex(row => row.requestId === suppliedId) : -1;
+      const receipt = index >= 0 ? publicPayment(saved, saved.paymentReceipts[index], index) : result.addedPayments.find(row => row.creditPaymentId && row.creditPaymentId === saved.deliveryBatches?.find(batch => batch.requestId === suppliedId)?.creditPaymentId);
+      return receipt ? { ...result, paymentReceipt: receipt } : result;
     };
+    const previous = order.deliveryBatches?.find(batch => batch.requestId === suppliedId);
+    const requested = req.body.lineIds;
+    if (requested !== undefined && (!Array.isArray(requested) || !requested.length || requested.length > 50 || requested.some(id => typeof id !== 'string' || !/^[a-f\d]{24}$/.test(id)) || new Set(requested).size !== requested.length)) throw fail('chooseDeliveryPieces', 400);
+    if (previous) {
+      if (tailoringMoneyCents(previous.paymentAmount) !== amount || previous.deliverOnCredit !== Boolean(credit.deliverOnCredit) || requested && [...requested].sort().join(',') !== [...previous.lineIds].sort().join(',')) throw fail('requestConflict', 409);
+      return res.json(await output(order));
+    }
+    // Preserve whole-order retries made by older application versions.
     if (order.deliveredAt) {
-      if (collecting && (!order.deliveryPayment || order.deliveryPayment.requestId !== requestId)) throw fail('conflict', 409);
+      if (collecting && (!order.deliveryPayment || order.deliveryPayment.requestId !== suppliedId)) throw fail('conflict', 409);
       if (collecting && (tailoringMoneyCents(order.deliveryPayment.amount) !== amount || order.deliveryPayment.deliverOnCredit !== Boolean(credit.deliverOnCredit))) throw fail('requestConflict', 409);
       return res.json(await output(order));
     }
     checkActionVersion(req, order);
-    if (collecting) {
-      if (order.paymentReceipts.some(row => row.requestId === requestId)) throw fail('requestConflict', 409);
-      const remaining = tailoringRemainingAmount(order.totalPrice, order.paidAmount);
-      if (remaining === null) throw fail('invalidDeliveryPayment', 400);
-      if (amount > tailoringMoneyCents(remaining)) throw fail('paymentExceedsRemaining', 400);
-      if (amount > 0) {
-        order.paidAmount = (tailoringMoneyCents(order.paidAmount) + amount) / 100;
-        const paidAt = new Date();
-        const document = createTailoringReceipt(order, { kind: 'payment', reference: tailoringPaymentReference(order, order.paymentReceipts.length), issuedAt: paidAt, paymentAmount: amount / 100 });
-        order.paymentReceipts.push({ requestId, amount: amount / 100, paidAt, createdBy: req.tailoringAccess.createdBy, actor: req.tailoringAccess.creator, document });
-      }
-      order.deliveryPayment = { requestId, amount: amount / 100, deliverOnCredit: Boolean(credit.deliverOnCredit) };
+    const delivered = tailoringDeliveredLineIds(order), items = tailoringOrderItems(order);
+    const lineIds = requested || items.filter(item => !delivered.has(item.lineId)).map(item => item.lineId);
+    if (!lineIds.length || lineIds.some(id => !items.some(item => item.lineId === id))) throw fail('chooseDeliveryPieces', 400);
+    if (lineIds.some(id => delivered.has(id))) throw fail('piecesAlreadyDelivered', 409);
+    if (order.paymentReceipts.some(row => row.requestId === suppliedId)) throw fail('requestConflict', 409);
+    const current = order.creditDelivery ? await publicOrder(order) : order;
+    const remaining = tailoringRemainingAmount(current.totalPrice, current.paidAmount);
+    if (remaining === null) throw fail('invalidDeliveryPayment', 400);
+    if (amount > tailoringMoneyCents(remaining)) throw fail('paymentExceedsRemaining', 400);
+    const onExistingCredit = Boolean(order.creditDelivery);
+    if (!onExistingCredit && amount > 0) {
+      order.paidAmount = (tailoringMoneyCents(order.paidAmount) + amount) / 100;
+      const paidAt = new Date();
+      const document = createTailoringReceipt(order, { kind: 'payment', reference: tailoringPaymentReference(order, order.paymentReceipts.length), issuedAt: paidAt, paymentAmount: amount / 100 });
+      order.paymentReceipts.push({ requestId: suppliedId, amount: amount / 100, paidAt, createdBy: req.tailoringAccess.createdBy, actor: req.tailoringAccess.creator, document });
     }
-    if (credit.deliverOnCredit) {
+    if (credit.deliverOnCredit && !onExistingCredit) {
       if (!req.tailoringAccess.permissions.creditDelivery) throw fail('forbidden', 403);
-      // Delivery always belongs to the original order owner; a request cannot
-      // redirect the balance to another client, including an unlinked order.
       if (req.body.clientId != null && req.body.clientId !== '' && (typeof req.body.clientId !== 'string' || req.body.clientId.toLowerCase() !== String(order.clientId || '').toLowerCase())) throw fail('creditOwnerFixed', 409);
       const registeringClient = order.clientId ? undefined : await prepareTailoringClient(order, req.tailoringAccess, { delivery: true });
       order.creditDelivery = await prepareTailoringCredit(order, req.tailoringAccess, registeringClient);
-      await order.save();
-      return res.json(await output(await finishTailoringCredit(await finishTailoringClient(order))));
     }
+    const deliveredAt = new Date(), requestId = suppliedId || randomUUID();
+    // Legacy single-piece records have no stable item array. Preserve their
+    // existing whole-order delivery format when they are later migrated.
+    if (order.items?.length) {
+      order.deliveryBatches ||= [];
+      order.deliveryBatches.push({ requestId, lineIds, deliveredAt, actor: req.tailoringAccess.creator, financials: tailoringSelectionFinancials(order, lineIds), paymentAmount: amount / 100, deliverOnCredit: Boolean(credit.deliverOnCredit), ...(onExistingCredit && amount > 0 ? { creditPaymentPending: true } : {}) });
+    }
+    const allDelivered = new Set([...delivered, ...lineIds]).size === items.length;
+    if (allDelivered) { order.deliveredAt = deliveredAt; order.deliveredBy = req.tailoringAccess.createdBy; }
+    order.deliveryFinancials = tailoringSelectionFinancials(order, [...delivered, ...lineIds]);
+    if (!onExistingCredit && collecting) order.deliveryPayment = { requestId, amount: amount / 100, deliverOnCredit: Boolean(credit.deliverOnCredit) };
     if (order.costing?.pricingVersion >= 2 || order.fabricSalesVersion === 1) order.deliveryFabricItems = order.items.map(item => item.toObject());
-    order.deliveryFinancials = createTailoringDeliveryFinancials(order);
-    order.deliveredAt = new Date();
-    order.deliveredBy = req.tailoringAccess.createdBy;
     await order.save();
-    res.json(await output(order));
-  } catch (error) { sendError(res, error, "saveFailed"); }
+    res.json(await output(await readyTailoringOrder(order)));
+  } catch (error) { sendError(res, error, 'saveFailed'); }
 }
 
 export async function cancelTailoringOrder(req, res) {
@@ -321,7 +341,7 @@ export async function cancelTailoringOrder(req, res) {
     // A lost response or repeated click must not replace the original audit entry.
     if (order.cancelledAt) return res.json(await publicOrder(order));
     checkActionVersion(req, order);
-    if (!order.deliveredAt && !order.fabricStock && !order.sfifaStock) throw fail("orderNotDelivered", 409);
+    if (!order.deliveredAt && !order.deliveryBatches?.length && !order.fabricStock && !order.sfifaStock) throw fail("orderNotDelivered", 409);
     if (order.deliveredAt) order.deliveryFinancials ||= createTailoringDeliveryFinancials(order);
     order.cancelledAt = new Date();
     order.cancelledBy = req.tailoringAccess.creator;

@@ -1,3 +1,4 @@
+import { createRequestId } from '../../../shared/requestId.js';
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { localInvoiceDate, supplierPayment } from "../../../shared/supplierInvoices.js";
@@ -10,7 +11,7 @@ export default function SupplierPaymentForm({ invoice, onSave }) {
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const requestId = useRef(crypto.randomUUID());
+  const requestId = useRef(createRequestId());
   const busy = useRef(false);
   const inputClass = "mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900";
 
@@ -23,7 +24,7 @@ export default function SupplierPaymentForm({ invoice, onSave }) {
       busy.current = true;
       setSaving(true);
       await onSave({ requestId: requestId.current, amount, date, note });
-      setAmount(""); setNote(""); requestId.current = crypto.randomUUID();
+      setAmount(""); setNote(""); requestId.current = createRequestId();
     } catch (failure) { setError(supplierInvoiceError(failure, t)); }
     finally { busy.current = false; setSaving(false); }
   }

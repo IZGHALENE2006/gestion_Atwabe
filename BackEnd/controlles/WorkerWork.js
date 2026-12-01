@@ -16,6 +16,7 @@ import { createHash } from "node:crypto";
 import TailoringWorker from "../models/TailoringWorker.js";
 import WorkerWork from "../models/WorkerWork.js";
 import TailoringOrder from "../models/TailoringOrder.js";
+import { tailoringDeliveredLineIds } from '../../shared/tailoringDelivery.js';
 import { tailoringOrderItems, tailoringGarmentType } from "../../shared/tailoring.js";
 import { tailoringOrderBarcode } from "../../shared/tailoringBarcode.js";
 import { workerAccessFor, publicWorker } from "./TailoringWorkers.js";
@@ -84,7 +85,7 @@ async function resolveClientWork(input, idAdmin) {
   const order = await TailoringOrder.findOne({ _id: input.orderId, idAdmin });
   if (!order || !workerOrderGarmentTypes(input.category).includes(tailoringGarmentType(order))) throw fail("orderNotFound", 404);
   if (order.cancelledAt) throw fail("orderCancelled", 409);
-  if (order.deliveredAt) throw fail("orderAlreadyDelivered", 409);
+  if (order.deliveredAt || input.lineIds.some(id => tailoringDeliveredLineIds(order).has(id))) throw fail("orderAlreadyDelivered", 409);
   const [view] = await currentSfifaViews(idAdmin, [order.toObject ? order.toObject() : order]);
   const items = tailoringOrderItems(view).filter(item => input.lineIds.includes(item.lineId));
   if (items.length !== input.lineIds.length) throw fail("orderGarmentsChanged", 409);
@@ -110,7 +111,7 @@ export async function listWorkerOrderOptions(req, res) {
     const requestedType = req.query.garmentType;
     if (requestedType !== undefined && (typeof requestedType !== "string" || !workerOrderGarmentTypes(category).includes(requestedType))) throw fail("invalidWorkCategory", 400);
     const [orders, works] = await Promise.all([
-      TailoringOrder.find({ idAdmin, ...(req.tailoringAssignmentAccess ? { _id: req.tailoringAssignmentAccess.orderId } : {}) }).select("clientName phone orderDate readyDate deliveredAt cancelledAt garmentType items fabricSource fabricType fabricReference fabricColor sfifa totalPrice trouserType shirtType").sort({ orderDate: -1, createdAt: -1 }).lean(),
+      TailoringOrder.find({ idAdmin, ...(req.tailoringAssignmentAccess ? { _id: req.tailoringAssignmentAccess.orderId } : {}) }).select("clientName phone orderDate readyDate deliveredAt deliveryBatches cancelledAt garmentType items fabricSource fabricType fabricReference fabricColor sfifa totalPrice trouserType shirtType").sort({ orderDate: -1, createdAt: -1 }).lean(),
       loadClientAssignments(idAdmin),
     ]);
     const blockers = await describeBlockingAssignments(blockingAssignments(works, undefined, category), idAdmin);
@@ -121,7 +122,7 @@ export async function listWorkerOrderOptions(req, res) {
       return { _id: order._id, garmentType: tailoringGarmentType(order), clientName: order.clientName, phone: order.phone, barcode: tailoringOrderBarcode(order), readyDate: order.readyDate, items: tailoringOrderItems(order).map((item, index) => {
         const blockedBy = assigned.has(item.lineId) ? [] : blockers.filter(blocker => blocker.orderId === String(order._id) && blocker.lineIds.includes(item.lineId)).map(({ category, workerName }) => ({ category, workerName }));
         return { ...garmentSnapshot(item), number: index + 1, available: !assigned.has(item.lineId) && !blockedBy.length, blockedBy };
-      }).filter(item => !ready || ready.has(item.lineId)) };
+      }).filter(item => !tailoringDeliveredLineIds(order).has(item.lineId) && (!ready || ready.has(item.lineId))) };
     }).filter(order => order.items.some(item => item.available || item.blockedBy.length)) });
   } catch (error) { sendError(res, error, "loadOrdersFailed"); }
 }

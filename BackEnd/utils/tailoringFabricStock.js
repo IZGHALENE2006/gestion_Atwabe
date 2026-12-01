@@ -1,3 +1,4 @@
+import { tailoringConsumedStockRows } from '../../shared/tailoringDelivery.js';
 import { ensureSfifaStyleBalances } from './sfifaStyleBalances.js';
 import SfifaStock from '../models/SfifaStock.js';
 import { resolveTailoringSfifaRows, tailoringSfifaGroups, changeTailoringSfifa, tailoringStockSnapshot, hasTailoringSfifa } from './tailoringSfifaStock.js';
@@ -41,9 +42,9 @@ export async function saveTailoringFabricStock(document, { create = false, track
         item.fabricPieceBarcode = piece.barcode;
         after.push({ fabricId: fabric._id, colorId: color._id, pieceId: piece._id, barcode: piece.barcode, meters: item.fabricMeters });
       }
-      if (order.cancelledAt && order.deliveredAt) after.push(...before);
+      if (order.cancelledAt) after.push(...tailoringConsumedStockRows(order, before, 'fabric'));
       const beforeSfifa = previous?.sfifaStock?.returnedAt ? [] : previous?.sfifaStock?.rows || [];
-      const resolved = order.cancelledAt ? { rows: order.deliveredAt ? beforeSfifa : [], stocks: new Map() } : await resolveTailoringSfifaRows(order, session);
+      const resolved = order.cancelledAt ? { rows: tailoringConsumedStockRows(order, beforeSfifa, 'sfifa'), stocks: new Map() } : await resolveTailoringSfifaRows(order, session);
       const sfifaGroups = tailoringSfifaGroups(beforeSfifa, resolved.rows);
       for (const group of sfifaGroups) {
         const stock = resolved.stocks.get(group.id) || await SfifaStock.findOne({ _id: group.id, idAdmin: order.idAdmin }).session(session);

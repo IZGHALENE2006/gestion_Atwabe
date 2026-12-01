@@ -1,3 +1,4 @@
+import { createRequestId } from '../../../shared/requestId.js';
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { IoCloseOutline } from "react-icons/io5";
@@ -23,7 +24,7 @@ export default function SfifaStockActionDialog({ mode, stock, token, onClose, on
     if (restocking && (units === null || units === 0 || after > SFIFA_STOCK_LIMIT)) {
       setError(units !== null && units > 0 ? "quantityLimit" : "invalidQuantity"); dialogRef.current.querySelector("input")?.focus(); return;
     }
-    if (restocking && submissionRef.current?.units !== units) submissionRef.current = { units, requestId: crypto.randomUUID() };
+    if (restocking && submissionRef.current?.units !== units) submissionRef.current = { units, requestId: createRequestId() };
     busyRef.current = true; setBusy(true); setError("");
     try {
       const result = restocking ? await restockSfifaStock(stock, units / SFIFA_STOCK_SCALE, submissionRef.current.requestId, token) : await deleteSfifaStock(stock, token);

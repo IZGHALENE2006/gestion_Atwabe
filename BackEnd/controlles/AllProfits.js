@@ -15,7 +15,7 @@ export async function getAllProfits(req, res) {
       Employee.find({ idAdmin }).select('name isActive compensation ventes Facture').lean(),
       Payroll.find({ idAdmin }).select('employeeId plans').lean(),
       Fabric.find({ idAdmin }).select('movements').lean(),
-      TailoringOrder.find({ idAdmin }).select('_id garmentType clientName phone barcode stockOperation deliveredAt cancelledAt deliveryFinancials totalPrice expenseAmount deliveryFabricItems items').lean(),
+      TailoringOrder.find({ idAdmin }).select('_id garmentType clientName phone barcode stockOperation deliveredAt cancelledAt deliveryBatches deliveryFinancials totalPrice expenseAmount deliveryFabricItems items').lean(),
     ]);
     if (!admin) return res.status(404).json({ message: 'profitOwnerNotFound' });
     // Read pending movements BEFORE the archive. Archiving during the report

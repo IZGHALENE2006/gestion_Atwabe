@@ -1,6 +1,7 @@
-// غيّر localhost إلى عنوان حاسوب الخادم داخل الشبكة المحلية.
-// مثال: http://192.168.1.20:7000
-// إذا كان VITE_API_URL مضبوطًا في بيئة التشغيل، تكون له الأولوية.
+// By default the API follows the computer hosting the frontend, on port 7000.
+// VITE_API_URL overrides this when the backend uses a different host or port.
+const apiHostname = globalThis.location?.hostname || 'localhost';
+const apiProtocol = globalThis.location?.protocol === 'https:' ? 'https:' : 'http:';
 export const API_BASE_URL = (
-  import.meta.env?.VITE_API_URL || 'http://10.93.220.6:7000'
+  import.meta.env?.VITE_API_URL || apiProtocol + '//' + apiHostname + ':7000'
 ).replace(/\/+$/, '');

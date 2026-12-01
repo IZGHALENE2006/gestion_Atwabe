@@ -1,3 +1,4 @@
+import { createRequestId } from '../../../shared/requestId.js';
 import CustomerLinkPicker from '../Clients/CustomerLinkPicker.jsx';
 import CustomerDebtNotice from '../Clients/CustomerDebtNotice.jsx';
 import { useEffect, useRef, useState } from 'react';
@@ -11,7 +12,7 @@ import { createFabricInvoice, loadInvoiceCreditCustomers, fabricInvoiceError } f
 import { loadFabricSaleClients } from './fabricsApi.js';
 import useEmployeeOperations from '../../hooks/useEmployeeOperations.js';
 
-const newLine = () => ({ key: crypto.randomUUID(), fabricId: '', colorId: '', pieceId: '', meters: '', pricingMode: 'retail', discountType: 'percent', discountValue: '' });
+const newLine = () => ({ key: createRequestId(), fabricId: '', colorId: '', pieceId: '', meters: '', pricingMode: 'retail', discountType: 'percent', discountValue: '' });
 export default function FabricInvoiceForm({ fabrics, permissions, token, onClose, onSaved, onReload }) {
   const { t, i18n } = useTranslation(), credit = useEmployeeOperations('credit');
   const dialog = useRef(null), busyRef = useRef(false), request = useRef(null);
@@ -57,11 +58,11 @@ export default function FabricInvoiceForm({ fabrics, permissions, token, onClose
     event.preventDefault(); if (busyRef.current) return; let input;
     try {
       if (!valid) throw new Error(discountError || priced.find(line => line.invalid)?.invalid || 'invalidInvoice');
-      input = validateFabricInvoice({ requestId: request.current?.id || crypto.randomUUID(), lines: priced, ...(permissions.discount ? { invoiceDiscount } : {}), paymentMode: mode, amountPaid: paid, ...(mode === 'credit' ? customerMode === 'client' ? { clientId: creditClientId } : customerMode === 'new' ? { newCustomer: customer } : { customerId } : { clientName: customer.name, phone: customer.phone }) });
+      input = validateFabricInvoice({ requestId: request.current?.id || createRequestId(), lines: priced, ...(permissions.discount ? { invoiceDiscount } : {}), paymentMode: mode, amountPaid: paid, ...(mode === 'credit' ? customerMode === 'client' ? { clientId: creditClientId } : customerMode === 'new' ? { newCustomer: customer } : { customerId } : { clientName: customer.name, phone: customer.phone }) });
       if (remaining < 0) throw new Error('invalidInvoicePayment');
     } catch (failure) { setError(fabricInvoiceError(failure, t)); return; }
     const hash = JSON.stringify({ ...input, requestId: undefined });
-    if (!request.current || request.current.hash !== hash) request.current = { id: crypto.randomUUID(), hash };
+    if (!request.current || request.current.hash !== hash) request.current = { id: createRequestId(), hash };
     input.requestId = request.current.id; request.current.input = input; await persist(input);
   };
   const persist = async input => {

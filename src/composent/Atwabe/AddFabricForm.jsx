@@ -1,3 +1,4 @@
+import { createRequestId } from '../../../shared/requestId.js';
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { IoAddOutline, IoCloseOutline, IoRefreshOutline, IoSaveOutline, IoTrashOutline } from "react-icons/io5";
@@ -11,9 +12,9 @@ const buttonClass = "inline-flex items-center justify-center gap-2 rounded-xl bo
 const newPiece = (used, meters = "") => {
   const barcode = generateFabricBarcode(used);
   used.add(barcode);
-  return { _key: crypto.randomUUID(), meters, barcode };
+  return { _key: createRequestId(), meters, barcode };
 };
-const newColor = (used) => ({ _key: crypto.randomUUID(), name: "", number: "", batchMeters: "", batchQuantity: "1", pieces: [newPiece(used)] });
+const newColor = (used) => ({ _key: createRequestId(), name: "", number: "", batchMeters: "", batchQuantity: "1", pieces: [newPiece(used)] });
 
 function FieldError({ path, fields }) {
   const { t } = useTranslation();
@@ -27,8 +28,8 @@ export default function AddFabricForm({ fabric, token, usedBarcodes, canUpdate, 
   const [draft, setDraft] = useState(() => fabric ? {
     type: fabric.type, reference: fabric.reference || "", salePricePerMeter: String(fabric.salePricePerMeter ?? ""), purchasePricePerMeter: String(fabric.purchasePricePerMeter ?? ""), wholesalePricePerMeter: String(fabric.wholesalePricePerMeter ?? ""),
     colors: fabric.colors.map((color) => ({
-      ...color, _key: crypto.randomUUID(), batchMeters: "", batchQuantity: "1",
-      pieces: color.pieces.map((piece) => ({ ...piece, _key: crypto.randomUUID(), meters: String(piece.meters) })),
+      ...color, _key: createRequestId(), batchMeters: "", batchQuantity: "1",
+      pieces: color.pieces.map((piece) => ({ ...piece, _key: createRequestId(), meters: String(piece.meters) })),
     })),
   } : { type: "", reference: "", salePricePerMeter: "", purchasePricePerMeter: "", wholesalePricePerMeter: "", colors: [newColor(new Set(usedBarcodes))] });
   const [photo, setPhoto] = useState(null);

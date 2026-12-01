@@ -1,3 +1,4 @@
+import { createRequestId } from '../../../shared/requestId.js';
 import RowActionsMenu from '../shared/RowActionsMenu.jsx';
 import FabricInvoiceShareDialog from './FabricInvoiceShareDialog.jsx';
 import { useEffect, useRef, useState } from 'react';
@@ -35,7 +36,7 @@ export default function FabricInvoiceDetails({ invoice, permissions, token, onCl
   };
   const pay = async event => {
     event.preventDefault(); if (busyRef.current) return;
-    if (!request.current || request.current.amount !== amount) request.current = { id: crypto.randomUUID(), amount };
+    if (!request.current || request.current.amount !== amount) request.current = { id: createRequestId(), amount };
     busyRef.current = true; setBusy(true); setError('');
     try { const result = await payFabricInvoice(invoice._id, { amount, requestId: request.current.id }, token); onChanged(result.invoice); setAmount(''); request.current = null; if (result.payment?.document && permissions.invoicePrint) setReceipt(result.payment.document); }
     catch (failure) { setError(fabricInvoiceError(failure, t)); }

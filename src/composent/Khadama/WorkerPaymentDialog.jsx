@@ -1,3 +1,4 @@
+import { createRequestId } from '../../../shared/requestId.js';
 import useEmployeeOperations from "../../hooks/useEmployeeOperations.js";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -25,7 +26,7 @@ export default function WorkerPaymentDialog({ token, worker, months, month, onCl
       if (input.type === "settlement" && tailoringMoneyCents(input.amount) > tailoringMoneyCents(due)) throw Object.assign(new Error("invalidPayment"), { fields: { amount: "paymentExceedsDue" } });
     } catch (failure) { setFields(failure.fields || {}); setError("invalidPayment"); return; }
     const fingerprint = JSON.stringify(input);
-    if (submission.current?.fingerprint !== fingerprint) submission.current = { fingerprint, requestId: crypto.randomUUID() };
+    if (submission.current?.fingerprint !== fingerprint) submission.current = { fingerprint, requestId: createRequestId() };
     submitting.current = true; setSaving(true); setError("");
     try {
       await saveWorkerPayment(token, worker._id, input, submission.current.requestId);

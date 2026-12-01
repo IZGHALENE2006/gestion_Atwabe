@@ -1,3 +1,4 @@
+import { createRequestId } from '../../../shared/requestId.js';
 import { workerSfifaNumberLabel } from './workerSfifaLabels.js';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -24,7 +25,7 @@ export default function WorkerWorkActionDialog({ token, worker, work, mode, onCl
   const titleKey = cancelling ? 'cancelWork' : resuming ? 'resumeMaterials' : deleting ? 'remove' : 'increase';
   const linked = Boolean(work.tailoring) && !isSfifa;
   const coloredTrousers = hasShopTrouserColors(work);
-  const [data, setData] = useState(() => ({ materials: {}, ...(djellabaBatch ? { shopDjellaba: { ...work.shopDjellaba, colorIds: [], unitWage: work.shopDjellaba.unitWage ?? '' } } : {}), ...(coloredTrousers ? { shopTrouser: { colorIds: [] } } : {}), quantity: withMaterials && !linked ? '1' : '', orderId: String(work.tailoring?.orderId || ''), lineIds: withMaterials && !linked ? [crypto.randomUUID().replaceAll('-', '').slice(0, 24)] : [] }));
+  const [data, setData] = useState(() => ({ materials: {}, ...(djellabaBatch ? { shopDjellaba: { ...work.shopDjellaba, colorIds: [], unitWage: work.shopDjellaba.unitWage ?? '' } } : {}), ...(coloredTrousers ? { shopTrouser: { colorIds: [] } } : {}), quantity: withMaterials && !linked ? '1' : '', orderId: String(work.tailoring?.orderId || ''), lineIds: withMaterials && !linked ? [createRequestId().replaceAll('-', '').slice(0, 24)] : [] }));
   const [saving, setSaving] = useState(false), [error, setError] = useState(''), [fields, setFields] = useState({}), [blockers, setBlockers] = useState([]);
   useEffect(() => {
     const dialog = dialogRef.current; dialog.showModal();
@@ -32,7 +33,7 @@ export default function WorkerWorkActionDialog({ token, worker, work, mode, onCl
     return () => dialog.close();
   }, [confirming, linked]);
   const close = () => { if (!savingRef.current) { dialogRef.current.close(); onClose(); } };
-  const patch = input => { setData(current => ({ ...current, ...input, ...(withMaterials && !linked && input.quantity !== undefined ? { lineIds: resizeWorkerMaterialLines(current.lineIds, input.quantity, () => crypto.randomUUID().replaceAll('-', '').slice(0, 24)) } : {}) })); setError(''); setFields({}); setBlockers([]); };
+  const patch = input => { setData(current => ({ ...current, ...input, ...(withMaterials && !linked && input.quantity !== undefined ? { lineIds: resizeWorkerMaterialLines(current.lineIds, input.quantity, () => createRequestId().replaceAll('-', '').slice(0, 24)) } : {}) })); setError(''); setFields({}); setBlockers([]); };
   let increase;
   const values = () => { const { materials, ...rest } = data; return { ...rest, ...(withMaterials ? { materials: data.lineIds.map(lineId => ({ lineId, ...materials[lineId] })) } : {}) }; };
   try { if (!confirming) increase = validateWorkerIncrease(values(), work); } catch { /* The form displays field validation on submit. */ }
@@ -46,9 +47,9 @@ export default function WorkerWorkActionDialog({ token, worker, work, mode, onCl
       try { input = validateWorkerIncrease(values(), work); }
       catch (failure) { setFields(failure.fields || {}); setError('invalidWork'); return; }
       const fingerprint = JSON.stringify(input);
-      if (submissionRef.current?.fingerprint !== fingerprint) submissionRef.current = { fingerprint, requestId: crypto.randomUUID() };
+      if (submissionRef.current?.fingerprint !== fingerprint) submissionRef.current = { fingerprint, requestId: createRequestId() };
     }
-    if (!submissionRef.current) submissionRef.current = { requestId: crypto.randomUUID() };
+    if (!submissionRef.current) submissionRef.current = { requestId: createRequestId() };
     savingRef.current = true; setSaving(true); setError(''); setFields({}); setBlockers([]);
     try {
       const requestId = submissionRef.current.requestId;

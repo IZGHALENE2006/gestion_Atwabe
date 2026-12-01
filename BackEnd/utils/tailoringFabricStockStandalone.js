@@ -1,3 +1,4 @@
+import { tailoringConsumedStockRows } from '../../shared/tailoringDelivery.js';
 import { ensureSfifaStyleBalances } from './sfifaStyleBalances.js';
 import SfifaStock from '../models/SfifaStock.js';
 import { resolveTailoringSfifaRows, tailoringSfifaGroups, changeTailoringSfifa, applyStandaloneSfifaGroup, tailoringStockSnapshot, hasTailoringSfifa } from './tailoringSfifaStock.js';
@@ -111,9 +112,9 @@ export async function saveStandaloneTailoringStock(document, { create = false, t
     item.fabricPieceBarcode = piece.barcode;
     rows.push({ fabricId: fabric._id, colorId: color._id, pieceId: piece._id, barcode: piece.barcode, meters: item.fabricMeters });
   }
-  if (candidate.cancelledAt && candidate.deliveredAt) rows.push(...beforeRows);
+  if (candidate.cancelledAt) rows.push(...tailoringConsumedStockRows(candidate, beforeRows, 'fabric'));
   const beforeSfifaRows = order.sfifaStock?.returnedAt ? [] : order.sfifaStock?.rows?.map(plain) || [];
-  const sfifa = candidate.cancelledAt ? { rows: candidate.deliveredAt ? beforeSfifaRows : [], stocks: new Map() } : await resolveTailoringSfifaRows(candidate);
+  const sfifa = candidate.cancelledAt ? { rows: tailoringConsumedStockRows(candidate, beforeSfifaRows, 'sfifa'), stocks: new Map() } : await resolveTailoringSfifaRows(candidate);
   for (const group of tailoringSfifaGroups(beforeSfifaRows, sfifa.rows)) {
     const stock = sfifa.stocks.get(group.id) || await SfifaStock.findOne({ _id: group.id, idAdmin: order.idAdmin });
     if (!stock) throw fail('sfifaStockUnavailable');

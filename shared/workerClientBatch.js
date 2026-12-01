@@ -1,3 +1,4 @@
+import { createRequestId } from './requestId.js';
 import { validateWorkerWork, WORK_TRACKING_CATEGORIES } from './workerWork.js';
 import { tailoringMoneyCents } from './tailoring.js';
 
@@ -29,7 +30,7 @@ export function validateWorkerClientBatch(data, category, ledger = new Map()) {
   return inputs;
 }
 
-export async function submitWorkerClientBatch(inputs, ledger, send, onProgress = () => {}, makeRequestId = () => crypto.randomUUID(), keyFor = input => input.orderId) {
+export async function submitWorkerClientBatch(inputs, ledger, send, onProgress = () => {}, makeRequestId = () => createRequestId(), keyFor = input => input.orderId) {
   for (const input of inputs) {
     const key = keyFor(input);
     let entry = ledger.get(key);

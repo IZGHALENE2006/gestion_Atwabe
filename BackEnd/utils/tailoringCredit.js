@@ -75,9 +75,10 @@ export async function finishTailoringCredit(initial) {
     const plan = order.creditDelivery;
     if (plan.state === 'prepared') {
       await recordDebt(order);
-      order.deliveryFinancials = createTailoringDeliveryFinancials(order);
+      if (!order.deliveryBatches?.length) order.deliveryFinancials = createTailoringDeliveryFinancials(order);
       if (order.costing?.pricingVersion >= 2 || order.fabricSalesVersion === 1) order.deliveryFabricItems = order.items.map(item => item.toObject());
-      order.deliveredAt = plan.preparedAt; order.deliveredBy = plan.actor.id; plan.state = 'complete';
+      if (!order.deliveryBatches?.length) { order.deliveredAt = plan.preparedAt; order.deliveredBy = plan.actor.id; }
+      plan.state = 'complete';
     } else if (order.cancelledAt && plan.state !== 'cancelled') {
       await cancelDebt(order); plan.state = 'cancelled';
     } else return order;
@@ -133,4 +134,23 @@ export async function payTailoringCredit(order, amount, requestId, actor) {
     paymentId = payment.id; user.paymentHistory.push(payment); return {};
   });
   return paymentId;
+}
+
+// The delivery journal is persisted before touching the separate credit ledger.
+// Retrying its operation ID recovers a lost response without collecting twice.
+export async function finishTailoringDeliveryPayments(initial) {
+  let order = initial;
+  let conflicts = 0;
+  while (order?.deliveryBatches?.some(batch => batch.creditPaymentPending)) {
+    const batch = order.deliveryBatches.find(row => row.creditPaymentPending);
+    try { batch.creditPaymentId = await payTailoringCredit(order, cents(batch.paymentAmount), batch.requestId, batch.actor); }
+    catch (error) {
+      if (!['paymentExceedsRemaining', 'orderCancelled'].includes(error.message)) throw error;
+      batch.creditPaymentRejected = true;
+    }
+    batch.creditPaymentPending = false;
+    try { await order.save(); }
+    catch (error) { if (error.name !== 'VersionError' || ++conflicts >= 5) throw error; order = await Order.findOne({ _id: order._id, idAdmin: order.idAdmin }); }
+  }
+  return order;
 }

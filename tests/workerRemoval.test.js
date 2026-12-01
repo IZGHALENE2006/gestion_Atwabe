@@ -7,6 +7,7 @@ import {workerMaterialsFixture} from './helpers/workerMaterialsFixture.js';
 import {owner,otherOwner,employee} from './helpers/djellabaCostsFixture.js';
 import {WORKER_CATEGORIES} from '../shared/workers.js';
 import {validateWorkerWork} from '../shared/workerWork.js';
+import {seedClientPrerequisites} from './helpers/clientWorkerFlowFixture.js';
 import {employeeCanRequest} from '../shared/employeePermissions.js';
 import {workerPayrollMonth,workerPayrollDay} from '../shared/workerPayroll.js';
 import app from '../BackEnd/app.js';
@@ -82,7 +83,9 @@ test('deleted workers retain pending work, stock, earned wages and payments, and
 });
 
 test('worker removal preserves order assignments and permits completing work to release a garment',async t=>{
-  const f=setup(t),order=f.seedGarmentOrder('djellaba'),work=await assign(f,body({category:'finishing',orderId:String(order._id),lineIds:[order.items[0].lineId]}));
+  const f=setup(t),order=f.seedGarmentOrder('djellaba');
+  await seedClientPrerequisites(f,order,'finishing',[order.items[0].lineId]);
+  const work=await assign(f,body({category:'finishing',orderId:String(order._id),lineIds:[order.items[0].lineId]}));
   assert.equal((await remove(f.worker)).status,200);
   let tracked=await request('/tailoring-orders/work-status');assert.ok(JSON.stringify(tracked.data).includes(work._id));assert.ok(JSON.stringify(tracked.data).includes('أمينة'));
   await complete(f,work,1);tracked=await request('/tailoring-orders/work-status');assert.ok(JSON.stringify(tracked.data).includes(work._id));

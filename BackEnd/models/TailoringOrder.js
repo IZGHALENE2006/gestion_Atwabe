@@ -144,6 +144,12 @@ const schema = new mongoose.Schema({
     amount: { ...costMoney },
     deliverOnCredit: { type: Boolean, required: true },
   }, { _id: false }) },
+  deliveryBatches: { type: [new mongoose.Schema({
+    requestId: { type: String, required: true, match: /^[a-f\d]{8}-[a-f\d]{4}-4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/ },
+    lineIds: { type: [String], required: true }, deliveredAt: { type: Date, required: true }, actor: { type: actorSchema, required: true },
+    financials: { type: deliveryFinancialsSchema, required: true }, paymentAmount: { ...costMoney }, deliverOnCredit: { type: Boolean, required: true },
+    creditPaymentPending: { type: Boolean, default: false }, creditPaymentRejected: Boolean, creditPaymentId: String,
+  }, { _id: false })], default: undefined },
   cancelledAt: { type: Date },
   cancelledBy: { type: actorSchema },
   paymentReceipts: { type: [paymentReceiptSchema], default: [] },
@@ -152,14 +158,24 @@ const schema = new mongoose.Schema({
   deliveryFabricItems: { type: [itemSchema], default: undefined },
 }, { timestamps: true, optimisticConcurrency: true });
 schema.pre("validate", function () {
+  if (this.deliveryBatches?.length) {
+    const ids = new Set((this.items?.length ? this.items : [{ lineId: String(this._id) }]).map(item => item.lineId)), seen = new Set(), requests = new Set();
+    for (const batch of this.deliveryBatches) {
+      if (!batch.lineIds.length || requests.has(batch.requestId) || batch.financials?.garmentCount !== batch.lineIds.length) this.invalidate('deliveryBatches', 'Invalid delivery batch');
+      requests.add(batch.requestId);
+      for (const id of batch.lineIds) { if (!ids.has(id) || seen.has(id)) this.invalidate('deliveryBatches', 'A piece may only be delivered once'); seen.add(id); }
+    }
+    if (Boolean(this.deliveredAt) !== (seen.size === ids.size)) this.invalidate('deliveredAt', 'Full delivery requires all pieces');
+  }
   if (this.deliveryPayment) {
     const payment = this.deliveryPayment, receipt = this.paymentReceipts.find(row => row.requestId === payment.requestId);
-    if ((!this.deliveredAt && !this.creditDelivery) || payment.deliverOnCredit !== Boolean(this.creditDelivery) || (payment.amount > 0 && (!receipt || tailoringMoneyCents(receipt.amount) !== tailoringMoneyCents(payment.amount)))) this.invalidate('deliveryPayment', 'Delivery and its payment must be saved together');
+    const batch = this.deliveryBatches?.find(row => row.requestId === payment.requestId);
+    if ((!this.deliveredAt && !this.creditDelivery && !batch) || (batch ? payment.deliverOnCredit !== batch.deliverOnCredit : payment.deliverOnCredit !== Boolean(this.creditDelivery)) || (payment.amount > 0 && (!receipt || tailoringMoneyCents(receipt.amount) !== tailoringMoneyCents(payment.amount)))) this.invalidate('deliveryPayment', 'Delivery and its payment must be saved together');
   }
   if (this.clientRegistration?.state === 'prepared' && (String(this.clientRegistration.clientId) !== String(this.clientId) || this.clientRegistration.name !== this.clientName || this.clientRegistration.phone !== this.phone)) this.invalidate('clientRegistration', 'Invalid client registration snapshot');
   if (this.creditDelivery) {
     const plan = this.creditDelivery;
-    if (String(plan.clientId) !== String(this.clientId) || tailoringMoneyCents(plan.total) !== tailoringMoneyCents(this.totalPrice) || tailoringMoneyCents(plan.initialPaid) !== tailoringMoneyCents(this.paidAmount) || !(plan.initialPaid < plan.total) || (plan.state !== 'prepared' && !this.deliveredAt) || (plan.state === 'cancelled' && !this.cancelledAt)) this.invalidate('creditDelivery', 'Invalid credit delivery snapshot');
+    if (String(plan.clientId) !== String(this.clientId) || tailoringMoneyCents(plan.total) !== tailoringMoneyCents(this.totalPrice) || tailoringMoneyCents(plan.initialPaid) !== tailoringMoneyCents(this.paidAmount) || !(plan.initialPaid < plan.total) || (plan.state !== 'prepared' && !this.deliveredAt && !this.deliveryBatches?.length) || (plan.state === 'cancelled' && !this.cancelledAt)) this.invalidate('creditDelivery', 'Invalid credit delivery snapshot');
   }
   if (this.adjustments) {
     try {
@@ -169,10 +185,10 @@ schema.pre("validate", function () {
       if (quote.totalPrice !== this.totalPrice || quote.adjustments.subtotal !== this.adjustments.subtotal || quote.adjustments.discountAmount !== this.adjustments.discountAmount || quote.items.some((item, i) => item.price !== this.items[i].price || JSON.stringify(item.pricing) !== JSON.stringify(publicTailoringItemPricing(this.items[i].pricing)))) throw new Error("Inconsistent pricing");
     } catch { this.invalidate("adjustments", "Invalid price adjustments"); }
   } else if (this.items?.some(item => item.pricing)) this.invalidate("adjustments", "Price adjustments are required");
-  if (this.cancelledAt && (!this.cancelledBy || (!this.deliveredAt && !this.fabricStock && !this.sfifaStock) || (this.deliveredAt && !this.deliveryFinancials))) this.invalidate("cancelledAt", "Cancellation requires delivery, financial snapshot and actor");
+  if (this.cancelledAt && (!this.cancelledBy || (!this.deliveredAt && !this.deliveryBatches?.length && !this.fabricStock && !this.sfifaStock) || (this.deliveredAt && !this.deliveryFinancials))) this.invalidate("cancelledAt", "Cancellation requires delivery, financial snapshot and actor");
   if (this.cancelledBy && !this.cancelledAt) this.invalidate("cancelledBy", "Cancellation date is required");
   if (this.trouserCosting && this.garmentType !== "trousers") this.invalidate("trouserCosting", "Trouser labor rates require a trouser order");
-  if (this.deliveryFinancials && !this.deliveredAt) this.invalidate("deliveryFinancials", "Delivery is required for recognized profit");
+  if (this.deliveryFinancials && !this.deliveredAt && !this.deliveryBatches?.length) this.invalidate("deliveryFinancials", "Delivery is required for recognized profit");
   for (const [index, item] of (this.items || []).entries()) {
     if (!item.fabricCost) continue;
     const cost = tailoringFabricCost({ fabricMeters: item.fabricMeters, fabricUnitPrice: item.fabricCost.fabricUnitPrice });

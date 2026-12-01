@@ -1,3 +1,4 @@
+import { createRequestId } from '../../../shared/requestId.js';
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { IoCloseOutline } from "react-icons/io5";
@@ -22,7 +23,7 @@ export default function WorkerForm({ category, worker, token, onClose, onSaved }
     try { input = validateTailoringWorker(data); }
     catch (failure) { setFields(failure.fields || {}); setError("invalidWorker"); dialogRef.current?.querySelector(`#worker-${Object.keys(failure.fields || {})[0] || "name"}`)?.focus(); return; }
     const fingerprint = JSON.stringify(input);
-    if (!worker && submissionRef.current?.fingerprint !== fingerprint) submissionRef.current = { fingerprint, requestId: crypto.randomUUID() };
+    if (!worker && submissionRef.current?.fingerprint !== fingerprint) submissionRef.current = { fingerprint, requestId: createRequestId() };
     savingRef.current = true; setSaving(true); setError(""); setFields({});
     try {
       const saved = await saveTailoringWorker(input, token, submissionRef.current?.requestId, worker);

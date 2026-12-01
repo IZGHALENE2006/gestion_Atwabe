@@ -320,3 +320,31 @@
 @media (max-width: 420px) { .fesla-sfifa-price-fields { grid-template-columns: 1fr; } .fesla-sfifa-price-group { padding: 13px; } }
 
 .fesla-label-dialog [data-share-tailoring-label]{background:#078b60;border-color:#078b60;color:#fff}
+
+.fesla-piece-delivery-dialog { width: min(740px, calc(100dvw - 24px)); }
+.fesla-delivery-picker { min-width: 0; margin-block: 20px; padding: 16px; border: 1px solid #cbdcf5; border-radius: 16px; }
+.fesla-delivery-picker legend { padding-inline: 8px; font-weight: 800; color: #1e40af; }
+.fesla-delivery-picker > p { font-size: 13px; color: #526581; }
+.fesla-delivery-select-all { display: flex; align-items: center; gap: 10px; padding-block: 14px; font-weight: 700; }
+.fesla-delivery-picker input[type=checkbox] { width: 20px; height: 20px; flex-shrink: 0; accent-color: #2563eb; }
+.fesla-delivery-pieces { display: grid; gap: 9px; max-height: 330px; overflow-y: auto; padding: 3px; }
+.fesla-delivery-piece { display: flex; gap: 12px; align-items: center; padding: 14px; border: 1px solid #dce4ef; border-radius: 12px; cursor: pointer; }
+.fesla-delivery-piece.is-selected { border-color: #73a4ef; background: #eff6ff; }
+.fesla-delivery-piece.is-delivered { border-color: #a9d7c0; background: #eefaf4; cursor: default; }
+.fesla-delivery-piece > span { display: grid; gap: 4px; flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
+.fesla-delivery-piece > bdi { font-size: 13px; font-weight: 700; white-space: nowrap; }
+.fesla-delivery-selected-total { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding-top: 14px; }
+.fesla-order-status.is-partial { color: #1d4ed8; background: #eff6ff; border-color: #bfdbfe; }
+[data-delivery-progress] { display: block; margin-top: 6px; color: #526581; font-size: 12px; }
+.fesla-piece-status { display: inline-block; margin-block: 8px; padding: 5px 10px; border-radius: 8px; background: #eff6ff; color: #1d4ed8; font-size: 12px; font-weight: 700; }
+.fesla-piece-status.is-delivered { background: #dcfce7; color: #166534; }
+.fesla-delivery-history { margin-top: 20px; padding: 16px; border: 1px solid #cbdcf5; border-radius: 14px; }
+.fesla-delivery-history h3 { font-weight: 800; }
+.fesla-delivery-history > div { padding-block: 12px; border-bottom: 1px solid #e2e8f0; font-size: 13px; }
+.fesla-delivery-history > div:last-child { border: 0; }
+.dark .fesla-delivery-picker, .dark .fesla-delivery-piece, .dark .fesla-delivery-history { border-color: #385072; }
+.dark .fesla-delivery-picker legend { color: #a9ccff; }
+.dark .fesla-delivery-picker > p, .dark [data-delivery-progress] { color: #b2c2d9; }
+.dark .fesla-delivery-piece.is-selected, .dark .fesla-order-status.is-partial, .dark .fesla-piece-status { background: #1e3455; color: #bfdbfe; }
+.dark .fesla-delivery-piece.is-delivered, .dark .fesla-piece-status.is-delivered { background: #123c30; color: #bbf7d0; }
+@media (max-width: 480px) { .fesla-delivery-picker { padding: 10px; } .fesla-delivery-piece { flex-wrap: wrap; gap: 9px; padding: 11px; } .fesla-delivery-piece > bdi { margin-inline-start: 29px; } }

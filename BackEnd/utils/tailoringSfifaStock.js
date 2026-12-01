@@ -9,9 +9,9 @@ const same = (a, b) => String(a) === String(b);
 const plain = value => value.toObject ? value.toObject() : value;
 const units = value => Math.round(value * 1000);
 export const hasTailoringSfifa = order => Boolean(order.sfifaStock || order.items?.some(item => item.sfifa?.stock));
-export const shouldReturnTailoringStock = order => Boolean(order.cancelledAt && !order.deliveredAt);
+export const shouldReturnTailoringStock = order => Boolean(order.cancelledAt && !order.deliveredAt && !order.deliveryBatches?.length);
 export function tailoringStockSnapshot(order, beforeRows, rows) {
-  return { version: 1, rows: order.cancelledAt ? beforeRows : rows, ...(shouldReturnTailoringStock(order) ? { returnedAt: order.cancelledAt } : {}) };
+  return { version: 1, rows: order.cancelledAt && !order.deliveryBatches?.length ? beforeRows : rows, ...(shouldReturnTailoringStock(order) ? { returnedAt: order.cancelledAt } : {}) };
 }
 export async function resolveTailoringSfifaRows(order, session) {
   const rows = [], stocks = new Map();

@@ -1,3 +1,4 @@
+import { createRequestId } from '../../../shared/requestId.js';
 import EmployeeOperation from "../permissions/EmployeeOperation.jsx";
 import useEmployeeOperations from "../../hooks/useEmployeeOperations.js";
 import ProductBatchPicker from '../ProductPg/ProductBatchPicker.jsx';
@@ -170,7 +171,7 @@ export default function CaisseSection({ cart, onAddToCart, onClearCart, discount
     try {
       const res = await dispatch(
         addVentes(pendingPayload || {
-          requestId: crypto.randomUUID(),
+          requestId: createRequestId(),
           invoiceOrigin: "cashier",
           cart,
           totalOrder,

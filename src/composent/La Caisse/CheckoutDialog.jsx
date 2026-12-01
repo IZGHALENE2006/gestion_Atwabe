@@ -1,3 +1,4 @@
+import { createRequestId } from '../../../shared/requestId.js';
 import { API_BASE_URL } from '../../config/api.js';
 import CustomerLinkPicker from '../Clients/CustomerLinkPicker.jsx';
 import CustomerDebtNotice from '../Clients/CustomerDebtNotice.jsx';
@@ -53,12 +54,12 @@ export default function CheckoutDialog({ cart, total, discount, received, user, 
     busyRef.current = true; setBusy(true); setError("");
     try {
       if (mode === "cash") {
-        const payload = pending || { requestId: crypto.randomUUID(), invoiceOrigin: 'cashier', cart: snapshot.cart, amountPaid: Number(cashPaid), discountType: snapshot.discount.type, discountValue: snapshot.discount.value };
+        const payload = pending || { requestId: createRequestId(), invoiceOrigin: 'cashier', cart: snapshot.cart, amountPaid: Number(cashPaid), discountType: snapshot.discount.type, discountValue: snapshot.discount.value };
         sessionStorage.setItem(storageKey, JSON.stringify({ payload, snapshot, checkoutMode: 'cash' })); setPending(payload);
         if (await onCashPay(payload.amountPaid, payload)) { forgetPending(); dialogRef.current.close(); onClose(); }
         else setError(t("cashier.transactionError"));
       } else {
-        const payload = pending || { requestId: crypto.randomUUID(), cart: snapshot.cart.map(({ id, batchId, qty, priceType, expectedUnitPrice }) => ({ id, batchId, qty, priceType, expectedUnitPrice })), discountType: snapshot.discount.type, discountValue: snapshot.discount.value, amountPaid: paid, ...(customerMode === "client" ? { clientId } : customerMode === "new" ? { newCustomer: customer } : { customerId }) };
+        const payload = pending || { requestId: createRequestId(), cart: snapshot.cart.map(({ id, batchId, qty, priceType, expectedUnitPrice }) => ({ id, batchId, qty, priceType, expectedUnitPrice })), discountType: snapshot.discount.type, discountValue: snapshot.discount.value, amountPaid: paid, ...(customerMode === "client" ? { clientId } : customerMode === "new" ? { newCustomer: customer } : { customerId }) };
         sessionStorage.setItem(storageKey, JSON.stringify({ payload, snapshot }));
         setPending(payload);
         const result = await dispatch(addCreditVente(payload)).unwrap();

@@ -1,3 +1,4 @@
+import { createRequestId } from '../../../shared/requestId.js';
 import { workerWorkEditData, workerWorkEditSubmission } from './workerWorkEditing.js';
 import { updateWorkerWork } from './workersApi.js';
 import { assignTailoringOrderWork } from "../Fesla/tailoringAssignmentsApi.js";
@@ -45,7 +46,7 @@ export default function WorkerWorkForm({ token, worker, category, workType = "sh
   const isPieceCompletion = Boolean(work && workerHasPieceSelection(work));
   const pendingPieceFocus = useRef(null), batchLedger = useRef(new Map());
   const [batchOutcomes, setBatchOutcomes] = useState({}), [batchFailed, setBatchFailed] = useState(false);
-  const [data, setData] = useState(() => ({ shopSelections: [], orderSelections: [], materials: {}, ...(isGarmentBatch ? { shopDjellaba: { fabricId: "", colorIds: [], sfifaId: "", variantId: "", size: "", meters: "", unitWage: "" } } : {}), colorIds: [], shopOriginId: "", unitWage: "", productName: "", quantity: withMaterials && !isClient ? "1" : "", trouserType: isTrouserClient || isTrouserShop ? initialItem?.trouserType || "regular" : "", ...(isTrouserShop ? { shopTrouser: { fabricId: "", size: "", length: "", metersPerPiece: "", colorIds: [] } } : {}), ...((category === "machine" || isShopTransfer) && workType === "shop" && garmentType ? { garmentType } : {}), orderId: fixedOrder?._id || "", lineIds: withMaterials && !isClient ? [crypto.randomUUID().replaceAll('-', '').slice(0, 24)] : [], linkOrder: Boolean(fixedOrder), width: initialItem?.sfifa?.width || "thin", family: initialItem?.sfifa?.stock?.family || WORKER_SFIFA_FAMILIES[0].value, code: initialItem?.sfifa?.stock?.code === undefined ? "" : String(initialItem.sfifa.stock.code), ...workerWorkEditData(editWork) }));
+  const [data, setData] = useState(() => ({ shopSelections: [], orderSelections: [], materials: {}, ...(isGarmentBatch ? { shopDjellaba: { fabricId: "", colorIds: [], sfifaId: "", variantId: "", size: "", meters: "", unitWage: "" } } : {}), colorIds: [], shopOriginId: "", unitWage: "", productName: "", quantity: withMaterials && !isClient ? "1" : "", trouserType: isTrouserClient || isTrouserShop ? initialItem?.trouserType || "regular" : "", ...(isTrouserShop ? { shopTrouser: { fabricId: "", size: "", length: "", metersPerPiece: "", colorIds: [] } } : {}), ...((category === "machine" || isShopTransfer) && workType === "shop" && garmentType ? { garmentType } : {}), orderId: fixedOrder?._id || "", lineIds: withMaterials && !isClient ? [createRequestId().replaceAll('-', '').slice(0, 24)] : [], linkOrder: Boolean(fixedOrder), width: initialItem?.sfifa?.width || "thin", family: initialItem?.sfifa?.stock?.family || WORKER_SFIFA_FAMILIES[0].value, code: initialItem?.sfifa?.stock?.code === undefined ? "" : String(initialItem.sfifa.stock.code), ...workerWorkEditData(editWork) }));
   const multiClient = !work && !editWork && !fixedOrder && workType === "client" && (isClient || (isSfifa || isBrim) && data.linkOrder);
   const multiShop = isShopTransfer && !editWork;
   const multiAssign = multiClient || multiShop;
@@ -68,7 +69,7 @@ export default function WorkerWorkForm({ token, worker, category, workType = "sh
     pendingPieceFocus.current = null;
   }, [data.lineIds]);
   const patch = value => { setData(current => ({ ...current, ...value })); setFields({}); setError(""); setBlockers([]); setBatchFailed(false); setBatchOutcomes(Object.fromEntries([...batchLedger.current].filter(([, row]) => workerBatchLocked(row)))); };
-  const addPiece = () => { if (data.lineIds.length >= WORKER_MATERIAL_PIECE_LIMIT) return; const id = crypto.randomUUID().replaceAll('-', '').slice(0, 24); pendingPieceFocus.current = id; patch({ lineIds: [...data.lineIds, id] }); };
+  const addPiece = () => { if (data.lineIds.length >= WORKER_MATERIAL_PIECE_LIMIT) return; const id = createRequestId().replaceAll('-', '').slice(0, 24); pendingPieceFocus.current = id; patch({ lineIds: [...data.lineIds, id] }); };
   const removePiece = id => { if (data.lineIds.length <= 1) return; const materials = { ...data.materials }; delete materials[id]; patch({ lineIds: data.lineIds.filter(value => value !== id), materials }); };
   const submit = async event => {
     event.preventDefault();
@@ -85,7 +86,7 @@ export default function WorkerWorkForm({ token, worker, category, workType = "sh
       input = work ? validateWorkerCompletion(data, work.remainingQuantity, category, work) : isGarmentBatch ? validateWorkerWork({ category, workType, garmentType, shopDjellaba: data.shopDjellaba }) : validateWorkerWork({ ...values, category, workType, ...(isShopTransfer ? { shopOriginId } : {}), ...(isBrim ? { productName: t("workers.categories.brim") } : {}), ...(withMaterials ? { productName: t('fesla.garmentTypes.' + garmentType), quantity: data.lineIds.length, unitWage: undefined, materials: data.lineIds.map(lineId => ({ lineId, ...materials[lineId] })) } : {}), ...(isSfifa ? { sfifa: { width: data.width, family: data.family, code: data.code } } : {}) }); }
     } catch (failure) { setFields(failure.fields || {}); setError("invalidWork"); document.getElementById(isPieceCompletion ? 'worker-work-lineIds' : `worker-work-${Object.keys(failure.fields || {})[0] || "quantity"}`)?.focus(); return; }
     const fingerprint = JSON.stringify(input);
-    if (submissionRef.current?.fingerprint !== fingerprint) submissionRef.current = { fingerprint, requestId: crypto.randomUUID() };
+    if (submissionRef.current?.fingerprint !== fingerprint) submissionRef.current = { fingerprint, requestId: createRequestId() };
     savingRef.current = true; setSaving(true); onBusyChange?.(true); setError(""); setFields({}); setBlockers([]);
     try {
       if (multiAssign) {

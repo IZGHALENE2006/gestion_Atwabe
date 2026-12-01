@@ -1,3 +1,4 @@
+import { createRequestId } from '../../../shared/requestId.js';
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { IoCloseOutline } from "react-icons/io5";
@@ -33,7 +34,7 @@ export default function SfifaStockForm({ token, stock, initial, onClose, onSaved
     try { input = classifying ? validateSfifaClassification(data, stock.quantity) : correcting ? validateSfifaStockCorrection(data) : validateSfifaStock(data); }
     catch (failure) { setFields(failure.fields || {}); setError("invalidStock"); dialogRef.current?.querySelector(`#${fieldId(Object.keys(failure.fields || {})[0] || "quantity")}`)?.focus(); return; }
     const fingerprint = JSON.stringify(input);
-    if (!stock && submissionRef.current?.fingerprint !== fingerprint) submissionRef.current = { fingerprint, requestId: crypto.randomUUID() };
+    if (!stock && submissionRef.current?.fingerprint !== fingerprint) submissionRef.current = { fingerprint, requestId: createRequestId() };
     savingRef.current = true; setSaving(true); setError(""); setFields({});
     try {
       const saved = await saveSfifaStock(input, token, submissionRef.current?.requestId, stock);

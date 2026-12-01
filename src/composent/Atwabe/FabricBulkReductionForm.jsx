@@ -1,3 +1,4 @@
+import { createRequestId } from '../../../shared/requestId.js';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IoRefreshOutline, IoRemoveCircleOutline } from 'react-icons/io5';
@@ -17,7 +18,7 @@ export default function FabricBulkReductionForm({ fabric, token, canReduce, disa
     event.preventDefault();
     if (disabled || savingRef.current || !canReduce || invalid || !prepared.lines.length) return;
     const fingerprint = JSON.stringify({ fabricId: fabric._id, version: fabric.__v, lines: prepared.lines });
-    if (requestRef.current?.fingerprint !== fingerprint) requestRef.current = { fingerprint, requestId: crypto.randomUUID() };
+    if (requestRef.current?.fingerprint !== fingerprint) requestRef.current = { fingerprint, requestId: createRequestId() };
     savingRef.current = true; onBusyChange(true); setError(''); setSuccess(null);
     try {
       const result = await reduceFabricPieces(fabric, prepared.lines, requestRef.current.requestId, token);

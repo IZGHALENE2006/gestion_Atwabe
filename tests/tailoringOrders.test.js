@@ -81,6 +81,18 @@ async function request({ body, suffix = "", method = body === undefined ? "GET" 
 }
 const createOrder = async (body = input(), options = {}) => { const response = await request({ body, ...options }); assert.equal(response.status, 201); return response.json(); };
 
+test('degrade sfifa saves without color inputs and legacy two-tone orders retain their recorded colors', async t => {
+  setup(t);
+  for (const style of ['gradient', 'twoTone']) {
+    const value = validateTailoringOrder(input({ sfifa: { width: 'thin', style } }));
+    assert.equal(value.sfifa.color1, ''); assert.equal(value.sfifa.color2, '');
+    const saved = await createOrder(input({ sfifa: { width: 'thin', style } }));
+    assert.equal(saved.sfifa.style, style); assert.equal(saved.sfifa.color1, ''); assert.equal(saved.sfifa.color2, '');
+  }
+  const legacy = validateTailoringOrder(input({ sfifa: { width: 'thick', style: 'twoTone', color1: 'أزرق', color2: 'أبيض' } }));
+  assert.equal(legacy.sfifa.color1, 'أزرق'); assert.equal(legacy.sfifa.color2, 'أبيض');
+});
+
 test("order barcodes are unique full-ID CODE128 values and barcode search returns only the matching order", () => {
   const first = { ...input(), _id: "0123456789abcdef01234567" }, second = { ...input(), _id: "0123456789abcdef01234568" };
   const barcode = tailoringOrderBarcode(first);
@@ -201,16 +213,16 @@ test("dates validate real calendar days and enforce preparation after the order"
   assert.throws(() => validateTailoringOrder(input({ readyDate: "2026-10-06" })), error => error.fields.readyDate === "readyBeforeOrder");
   assert.equal(validateTailoringOrder(input({ readyDate: "2026-10-07" })).readyDate, "2026-10-07");
 });
-test("sfifa supports three color styles and keeps gradient color validation", () => {
+test("sfifa preserves legacy styles and validates optional color values", () => {
   for (const width of ["thin", "thick"]) for (const style of ["fabric", "twoTone", "gradient"]) {
     const value = validateTailoringOrder(input({ sfifa: { width, style, color1: "ذهبي", color2: "أبيض" } }));
     assert.equal(value.sfifa.width, width); assert.equal(value.sfifa.style, style);
     assert.equal(value.sfifa.color1, style === "fabric" ? "" : "ذهبي");
   }
-  for (const sfifa of [[{ width: "thin" }, { width: "thick" }], { width: ["thin", "thick"], style: "fabric" }, { width: "thin", style: "gradient" }, "{bad", { width: "thick", style: "unknown" }]) assert.throws(() => validateTailoringOrder(input({ sfifa })), /invalidOrder/);
+  for (const sfifa of [[{ width: "thin" }, { width: "thick" }], { width: ["thin", "thick"], style: "fabric" }, { width: "thin", style: "gradient", color1: {} }, "{bad", { width: "thick", style: "unknown" }]) assert.throws(() => validateTailoringOrder(input({ sfifa })), /invalidOrder/);
 });
 test("client fields reject missing values, invalid phones, control characters and excessive lengths", () => {
-  for (const change of [{ clientName: "" }, { clientName: "x".repeat(161) }, { phone: "abc" }, { phone: "123" }, { fabricType: "" }, { fabricType: "x\ny" }, { sfifa: { width: "thin", style: "gradient", color1: "x", color2: "" } }, { fabricSource: "unknown" }]) assert.throws(() => validateTailoringOrder(input(change)), /invalidOrder/);
+  for (const change of [{ clientName: "" }, { clientName: "x".repeat(161) }, { phone: "abc" }, { phone: "123" }, { fabricType: "" }, { fabricType: "x\ny" }, { sfifa: { width: "thin", style: "gradient", color1: "x", color2: "x".repeat(121) } }, { fabricSource: "unknown" }]) assert.throws(() => validateTailoringOrder(input(change)), /invalidOrder/);
   assert.equal(validateTailoringOrder(input({ clientName: "  أمينة  " })).clientName, "أمينة");
 });
 test("client fabric orders persist client data, dates and a single sfifa using trusted ownership", async t => {
@@ -419,7 +431,7 @@ test("multiple garments validate independently and their exact prices determine 
   assert.equal(value.totalPrice, 800.35); assert.equal(value.paidAmount, 200.25); assert.equal(tailoringRemainingAmount(value.totalPrice, value.paidAmount), 600.1);
   assert.equal(value.items.length, 3); assert.equal(value.items[1].sfifa.color1, "ذهبي");
   assert.throws(() => validateTailoringOrder(input({ items: [garment({ price: "1.001" })] })), error => error.fields["items.0.price"] === "invalidMoney");
-  assert.throws(() => validateTailoringOrder(input({ items: [garment({ sfifa: { width: "thick", style: "gradient" } })] })), error => Boolean(error.fields["items.0.sfifa.color1"]));
+  assert.throws(() => validateTailoringOrder(input({ items: [garment({ sfifa: { width: "thick", style: "gradient", color1: 42 } })] })), error => Boolean(error.fields["items.0.sfifa.color1"]));
   for (const bad of [[], {}, "broken", Array.from({ length: 51 }, () => garment())]) assert.throws(() => validateTailoringOrder(input({ items: bad })), error => error.fields.items === "invalidItems");
   assert.throws(() => validateTailoringOrder(input({ items: [items[0], items[0]] })), error => error.fields["items.1.lineId"] === "invalidItem");
   assert.throws(() => validateTailoringOrder(input({ items: [garment({ price: 10 })], paidAmount: 11 })), error => error.fields.paidAmount === "paidExceedsPrice");

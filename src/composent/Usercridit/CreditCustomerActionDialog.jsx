@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import Quagga from 'quagga';
 import toast from 'react-hot-toast';
+import { createRequestId } from '../../../shared/requestId.js';
 import { IoCameraOutline, IoCloseOutline } from 'react-icons/io5';
 import useEmployeeOperations from '../../hooks/useEmployeeOperations.js';
 import { apiErrorMessage } from '../../i18n/apiErrors.js';
@@ -93,7 +94,14 @@ export default function CreditCustomerActionDialog({ userId, mode, onClose, onSa
     } catch (error) { setError(error.message === 'creditCustomerProfileInvalid' ? t('creditList.invalidProfile') : error.message); return; }
     if (mode !== 'edit') {
       const fingerprint = JSON.stringify(payload);
-      if (requestRef.current?.fingerprint !== fingerprint) requestRef.current = { fingerprint, requestId: crypto.randomUUID() };
+      // UUID's browser fallback uses getRandomValues, which is available on
+      // local-network HTTP pages where native randomUUID is unavailable.
+      try {
+        if (requestRef.current?.fingerprint !== fingerprint) requestRef.current = { fingerprint, requestId: createRequestId() };
+      } catch (failure) {
+        setError(apiErrorMessage(failure, t, mode === 'payment' ? 'creditDetails.failedSavePayment' : 'creditDetails.failedToAddCreditLine'));
+        return;
+      }
       payload.requestId = requestRef.current.requestId;
     }
     savingRef.current = true; setSaving(true); setError('');

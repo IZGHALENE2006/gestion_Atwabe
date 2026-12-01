@@ -1,3 +1,4 @@
+import { tailoringDeliveredLineIds } from './tailoringDelivery.js';
 import { tailoringGarmentType, tailoringOrderItems } from './tailoring.js';
 import { workerClientPreviousStage, workerWorkCompleted } from './workerWork.js';
 
@@ -15,7 +16,7 @@ export function matchesTailoringWorkFilter(order, filter, tracking) {
   // Missing or failed tracking is unknown, never evidence of an unassigned order.
   const assignments = tracking?.byOrder?.[String(order._id)];
   if (tracking?.loading || tracking?.error || !Array.isArray(assignments) || order.cancelledAt || order.deliveredAt) return false;
-  const lineIds = tailoringOrderItems(order).map(item => String(item.lineId));
+  const lineIds = tailoringOrderItems(order).filter(item => !tailoringDeliveredLineIds(order).has(item.lineId)).map(item => String(item.lineId));
   if (!lineIds.length) return false;
   const current = new Set(lineIds);
   const works = assignments.filter(work => !work.deletedAt && !work.relocatedAt && work.items?.some(item => current.has(String(item.lineId))));

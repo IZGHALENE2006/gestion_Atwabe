@@ -1,3 +1,4 @@
+import { createRequestId } from '../../../shared/requestId.js';
 import CustomerLinkPicker from '../Clients/CustomerLinkPicker.jsx';
 import CustomerDebtNotice from '../Clients/CustomerDebtNotice.jsx';
 import { useEffect, useRef, useState } from 'react';
@@ -42,7 +43,7 @@ export default function FabricSaleCheckoutDialog({ snapshot, recovery, storageKe
     if (busyRef.current || !allowed) return;
     let operation = pending;
     if (!operation) {
-      const requestId = crypto.randomUUID();
+      const requestId = createRequestId();
       if (mode === 'credit') {
         if (invalidPaid || customerMode === 'existing' && !customerId || customerMode === 'client' && !clientId) { setError(t(invalidPaid ? 'creditCheckout.paymentInvalid' : 'creditCheckout.customerRequired')); return; }
         try {
