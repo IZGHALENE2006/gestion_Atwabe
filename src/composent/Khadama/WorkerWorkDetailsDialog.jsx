@@ -1,3 +1,4 @@
+import { WorkerSfifaBalance, WorkerSfifaHistory } from './WorkerSfifaUsage.jsx';
 import { completedTrouserColorIds } from "../../../shared/workerShopTrousers.js";
 import WorkerWorkEditHistory from './WorkerWorkEditHistory.jsx';
 import useEmployeeOperations from "../../hooks/useEmployeeOperations.js";
@@ -111,7 +112,7 @@ export default function WorkerWorkDetailsDialog({ work, worker, category, onClos
             {item.shirtType && <p>{t("fesla.shirtType")}: <bdi>{item.shirtType}</bdi></p>}
           </li>)}</ul>
         </section>}
-        {materials.length > 0 && <section className="work-detail-section">
+        {isSfifa && <><WorkerSfifaBalance work={work} /><WorkerSfifaHistory work={work} /></>}{materials.length > 0 && <section className="work-detail-section">
           <div className="work-detail-section-heading"><h3>{t("workers.work.materials.title")}</h3><span className="work-detail-count">{t("workers.work.pieceCards.count", { count: materials.length })}</span></div>
           <ul className="work-detail-pieces">{materials.map((row, index) => <li key={row.lineId} data-work-material className="work-detail-piece">
             <div className="work-detail-piece-heading"><span className="work-detail-piece-number">{number(shopPieceNumbers(work)[index])}</span><h4>{t("workers.work.pieceCards.pieceNumber", { number: shopPieceNumbers(work)[index] })}</h4>{workerHasPieceSelection(work) && <span data-piece-state={completedIds.has(row.lineId) ? "done" : "pending"} className={`work-status-badge ${completedIds.has(row.lineId) ? "work-status-done" : "work-status-pending"}`}>{t(completedIds.has(row.lineId) ? "workers.work.done" : "workers.work.inProgress")}</span>}</div>
@@ -136,7 +137,7 @@ export default function WorkerWorkDetailsDialog({ work, worker, category, onClos
             <span className="work-detail-event-icon" aria-hidden="true">{tab === "completions" ? <IoCheckmarkCircleOutline /> : <IoAddCircleOutline />}</span>
             <article className="work-detail-event"><div className="work-detail-event-heading"><strong><span>{t(`workers.work.detailDialog.${tab === "completions" ? "completed" : "added"}`)}</span><b className="work-detail-event-quantity">+ {quantity(event.quantity)}</b></strong><time dateTime={event.date}>{date(event.date)}</time></div>
               <p className="work-detail-event-balance">{t(tab === "additions" ? "workers.work.increaseEntry" : isSfifa ? "workers.work.sfifa.balanceEntry" : "workers.work.balanceEntry", { before: number(event.before), after: number(event.after) })}</p>
-              {canSeeFinancials && tab === "completions" && <div className="work-detail-event-earning"><IoWalletOutline aria-hidden="true" /><span>{t("workers.payroll.earnedShort")}</span><strong>{event.earningAmount === undefined ? t("workers.payroll.unpriced") : <bdi>{money(event.earningAmount)}</bdi>}</strong></div>}
+              {isSfifa && tab === "completions" && event.stockQuantity !== undefined && <p className="mt-2 text-sm text-blue-700 dark:text-blue-300" data-sfifa-completion-net>{t("workerSfifa.completion", { stock: number(event.stockQuantity), used: number(event.tailoringQuantity) })}</p>}{canSeeFinancials && tab === "completions" && <div className="work-detail-event-earning"><IoWalletOutline aria-hidden="true" /><span>{t("workers.payroll.earnedShort")}</span><strong>{event.earningAmount === undefined ? t("workers.payroll.unpriced") : <bdi>{money(event.earningAmount)}</bdi>}</strong></div>}
               {tab === "completions" && pieceNumbers.length > 0 && <p className="work-detail-event-pieces">{t("workers.work.pieceCards.completedNumbers", { numbers: pieceNumbers.join(i18n.language === "ar" ? "، " : ", ") })}</p>}
               {work.shopDjellaba && event.lineIds?.length > 0 && <p className="worker-trouser-color-tags">{event.lineIds.map(id => { const row = materials.find(row => row.lineId === id); return <span key={id} dir="auto" data-djellaba-history-color>{row?.fabricColor}</span>; })}</p>}
               {event.shopTrouserColorIds && <p className="worker-trouser-color-tags">{event.shopTrouserColorIds.map(id => { const color = work.shopTrouser.colors.find(color => color.colorId === id); return <span key={id} dir="auto">{color?.name}{color?.number ? ` · ${color.number}` : ""}</span>; })}</p>}

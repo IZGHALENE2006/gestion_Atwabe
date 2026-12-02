@@ -1,6 +1,7 @@
 import { tailoringAssignmentsArabic, tailoringAssignmentsFrench } from "./tailoringAssignments.js";
 import { tailoringSharingArabic, tailoringSharingFrench } from "./tailoringSharing.js";
 import { tailoringAdjustmentsArabic, tailoringAdjustmentsFrench } from "./tailoringAdjustments.js";
+import { workerSfifaErrorsArabic, workerSfifaErrorsFrench } from './workerSfifaUsage.js';
 export const feslaFrench = {
   partialDelivery: { paymentRejected: 'Les pièces ont été livrées, mais le versement n’a pas été enregistré : le solde a changé. Vérifiez les paiements avant de le saisir à nouveau.', choose: 'Pièces à livrer', hint: 'Cochez les pièces remises au client. Les autres restent à livrer.', selectAll: 'Toutes les pièces restantes', alreadyDelivered: 'Déjà livrée', notDelivered: 'À livrer', selected: 'Pièces sélectionnées : {{count}}', status: 'Livraison partielle', progress: '{{done}} / {{total}} pièces livrées', saved: 'Les pièces sélectionnées ont été livrées. Le reste demeure en cours.', history: 'Historique des livraisons', creditHint: 'La dette concerne le solde de toute la commande ; seules les pièces cochées sont livrées.', creditStatus: 'Solde enregistré à crédit', cancelHint: 'Seules les matières des pièces non livrées sont restituées. Les pièces déjà livrées ne sont pas restituées.' },
   assignment: tailoringAssignmentsFrench,
@@ -208,7 +209,7 @@ export const feslaFrench = {
   garmentPrice: "Prix de cette djellaba",
   garmentsCount: "Nombre de djellabas : {{count}}",
   moreGarments: "Autres : {{count}}",
-  errors: { deliveredPiecesLocked: 'Les pièces déjà livrées ne peuvent pas être ajoutées ou supprimées de cette commande.', chooseDeliveryPieces: 'Choisissez au moins une pièce à livrer.', piecesAlreadyDelivered: 'Une pièce sélectionnée a déjà été livrée. Actualisez la commande.', partiallyDeliveredLocked: 'Cette commande a déjà une livraison partielle. Ses pièces et prix sont conservés.',
+  errors: { ...workerSfifaErrorsFrench, deliveredPiecesLocked: 'Les pièces déjà livrées ne peuvent pas être ajoutées ou supprimées de cette commande.', chooseDeliveryPieces: 'Choisissez au moins une pièce à livrer.', piecesAlreadyDelivered: 'Une pièce sélectionnée a déjà été livrée. Actualisez la commande.', partiallyDeliveredLocked: 'Cette commande a déjà une livraison partielle. Ses pièces et prix sont conservés.',
     ...tailoringAdjustmentsFrench,
     chooseStockSfifa: "Choisissez une sfifa du stock.",
     invalidSfifaMeters: "Indiquez un métrage positif avec au plus trois décimales.",
@@ -480,7 +481,7 @@ export const feslaArabic = {
   garmentPrice: "سعر هذه الجلابة",
   garmentsCount: "عدد الجلابيب: {{count}}",
   moreGarments: "إضافية: {{count}}",
-  errors: { deliveredPiecesLocked: 'لا يمكن إضافة قطع أو حذفها من قائمة الطلب بعد تسليم قطعه.', chooseDeliveryPieces: 'حدّد قطعة واحدة على الأقل لتسليمها.', piecesAlreadyDelivered: 'سبق تسليم إحدى القطع المحددة. يرجى تحديث الطلب.', partiallyDeliveredLocked: 'تم تسليم جزء من هذا الطلب؛ تُحفظ بيانات قطعه وأسعاره كما سُجّلت.',
+  errors: { ...workerSfifaErrorsArabic, deliveredPiecesLocked: 'لا يمكن إضافة قطع أو حذفها من قائمة الطلب بعد تسليم قطعه.', chooseDeliveryPieces: 'حدّد قطعة واحدة على الأقل لتسليمها.', piecesAlreadyDelivered: 'سبق تسليم إحدى القطع المحددة. يرجى تحديث الطلب.', partiallyDeliveredLocked: 'تم تسليم جزء من هذا الطلب؛ تُحفظ بيانات قطعه وأسعاره كما سُجّلت.',
     ...tailoringAdjustmentsArabic,
     chooseStockSfifa: "اختر سفيفة من المخزون.",
     invalidSfifaMeters: "أدخل عدد أمتار السفيفة أكبر من صفر، حتى ثلاثة أرقام بعد الفاصلة.",

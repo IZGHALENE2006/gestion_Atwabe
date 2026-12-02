@@ -1,3 +1,4 @@
+import { workerSfifaArabic } from './workerSfifaUsage.js';
 import { shopReadyArabic } from './shopReadyProducts.js';
 import { customerLinksArabic } from './customerLinks.js';
 import { landingArabic } from './landing.js';
@@ -34,6 +35,7 @@ const resources = {
   fr: { translation: french },
   ar: {
     translation: {
+  workerSfifa: workerSfifaArabic,
       shopReady: shopReadyArabic,
       customerDebt: customerDebtArabic,
       customerLinks: customerLinksArabic,

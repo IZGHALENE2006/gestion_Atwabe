@@ -1,3 +1,6 @@
+import TailoringWorker from '../models/TailoringWorker.js';
+import { workerSfifaUsage } from '../../shared/workerSfifaUsage.js';
+import { workerSfifaCreditsStock } from '../../shared/workerSfifa.js';
 import { randomUUID } from 'node:crypto';
 import { tailoringDeliveredLineIds, tailoringSelectionFinancials } from '../../shared/tailoringDelivery.js';
 import { finishTailoringDeliveryPayments } from '../utils/tailoringCredit.js';
@@ -111,7 +114,14 @@ export async function listTailoringSfifaOptions(req, res) {
     const stocks = await SfifaStock.find({ idAdmin }).lean();
     for (const stock of stocks) await ensureSfifaStyleBalances(stock);
     const items = stocks.flatMap(stock => [...(stock.variants || []).map(row => ({ stockId: stock._id, variantId: row._id, ...sfifaVariantIdentity(stock, row), quantity: row.quantity, styles: sfifaStockStyles(stock, row.code, { variantId: row._id }) })), ...((stock.unassignedQuantity ?? stock.quantity) > 0 ? [{ stockId: stock._id, variantId: stock._id, width: stock.width, family: stock.family, quantity: stock.unassignedQuantity ?? stock.quantity, styles: sfifaStockStyles(stock) }] : [])]);
-    res.json({ items });
+    const workerIds = [...new Set(stocks.flatMap(stock => (stock.production || []).filter(work => !work.deletedAt && !work.relocatedAt && workerSfifaCreditsStock(work)).map(work => String(work.workerId))))];
+    const workers = workerIds.length ? await TailoringWorker.find({ idAdmin, _id: { $in: workerIds } }).select('name deletedAt').lean() : [];
+    const names = new Map(workers.filter(worker => !worker.deletedAt).map(worker => [String(worker._id), worker.name]));
+    const workerItems = stocks.flatMap(stock => (stock.production || []).filter(work => !work.deletedAt && !work.relocatedAt && workerSfifaCreditsStock(work) && names.has(String(work.workerId))).map(work => ({
+      stockId: stock._id, workId: work._id, workerId: work.workerId, workerName: names.get(String(work.workerId)), ...work.sfifa, quantity: work.quantity,
+      ...workerSfifaUsage(work), assignedAt: work.createdAt,
+    })));
+    res.json({ items, workerItems });
   } catch (error) { sendError(res, error, 'sfifaStockUnavailable'); }
 }
 export async function listTailoringClientOptions(req, res) {
@@ -158,7 +168,7 @@ export async function addTailoringOrder(req, res) {
     delete document.registerClient;
     if (input.deliverOnCredit) document.creditDelivery = await prepareTailoringCredit(document, req.tailoringAccess, registeringClient);
     document.customerReceipt = createTailoringReceipt(document, { issuedAt: new Date() });
-    const order = (input.deductFabricStock || hasTailoringSfifa(input)) ? await saveTailoringFabricStock(document, { create: true }) : await TailoringOrder.create(document);
+    const order = (input.deductFabricStock || hasTailoringSfifa(input)) ? await saveTailoringFabricStock(document, { create: true, actor: creator }) : await TailoringOrder.create(document);
     committed = true;
     res.status(201).json(await publicOrder(await finishTailoringCredit(await finishTailoringClient(order))));
   } catch (error) {
@@ -199,7 +209,7 @@ export async function updateTailoringOrder(req, res) {
     }
     if (order.fabricStock && !input.deductFabricStock) throw fail("fabricStockRequired", 400);
     order.set(input);
-    const savedOrder = order.fabricStock || hasTailoringSfifa(order) || input.deductFabricStock ? await saveTailoringFabricStock(order, { trackFabric: Boolean(order.fabricStock || input.deductFabricStock) }) : await order.save();
+    const savedOrder = order.fabricStock || hasTailoringSfifa(order) || input.deductFabricStock ? await saveTailoringFabricStock(order, { trackFabric: Boolean(order.fabricStock || input.deductFabricStock), actor: req.tailoringAccess.creator }) : await order.save();
     committed = true;
     const retained = orderPhotos(savedOrder);
     await Promise.all([...previous].filter(photo => !retained.has(photo)).map(deleteTailoringPhoto));
@@ -346,7 +356,7 @@ export async function cancelTailoringOrder(req, res) {
     order.cancelledAt = new Date();
     order.cancelledBy = req.tailoringAccess.creator;
     // Return reserved materials only when cancellation occurs before delivery.
-    const savedOrder = (order.fabricStock || order.sfifaStock) ? await saveTailoringFabricStock(order) : await order.save();
+    const savedOrder = (order.fabricStock || order.sfifaStock) ? await saveTailoringFabricStock(order, { actor: req.tailoringAccess.creator }) : await order.save();
     res.json(await publicOrder(await finishTailoringCredit(savedOrder)));
   } catch (error) { sendError(res, error, "saveFailed"); }
 }

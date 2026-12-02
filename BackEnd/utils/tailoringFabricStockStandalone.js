@@ -65,7 +65,7 @@ export async function resumeTailoringFabricStock(order) {
     if (operation.phase === 'applying') {
       try { for (const group of groups) await applyGroup(order, operation, group); }
       catch (error) {
-        if (!['insufficientFabricStock', 'fabricStockReturnLimit', 'fabricStockUnavailable', 'insufficientSfifaStock', 'sfifaStockReturnLimit', 'sfifaStockUnavailable'].includes(error.message) || error.status === 503) throw error;
+        if (!['insufficientFabricStock', 'fabricStockReturnLimit', 'fabricStockUnavailable', 'insufficientSfifaStock', 'sfifaStockReturnLimit', 'sfifaStockUnavailable', 'sfifaWorkerUnavailable', 'insufficientWorkerSfifa'].includes(error.message) || error.status === 503) throw error;
         operation.phase = 'rollingBack'; operation.failureCode = error.message;
         order.markModified('stockOperation'); await order.save();
       }
@@ -95,7 +95,7 @@ export async function resumeTailoringFabricStock(order) {
   }
 }
 
-export async function saveStandaloneTailoringStock(document, { create = false, trackFabric = Boolean(document.fabricStock || document.deductFabricStock) } = {}) {
+export async function saveStandaloneTailoringStock(document, { create = false, trackFabric = Boolean(document.fabricStock || document.deductFabricStock), actor } = {}) {
   let order = create ? new TailoringOrder(document) : await TailoringOrder.findOne({ _id: document._id, idAdmin: document.idAdmin });
   if (!create && (!order || order.__v !== document.__v || order.stockOperation)) throw fail('conflict');
   const beforeRows = order.fabricStock?.returnedAt ? [] : order.fabricStock?.rows?.map(plain) || [];
@@ -130,7 +130,7 @@ export async function saveStandaloneTailoringStock(document, { create = false, t
   const next = candidate.toObject();
   for (const key of ['_id', '__v', 'idAdmin', 'createdAt', 'updatedAt', 'stockOperation']) delete next[key];
   const previousPhotos = { photo: order.photo, items: order.items?.map(item => ({ photo: item.photo })) };
-  const operation = { id: new mongoose.Types.ObjectId().toString(), kind: create ? 'create' : 'update', phase: 'applying', beforeRows, rows, trackFabric, trackSfifa: hasTailoringSfifa(candidate), beforeSfifaRows, sfifaRows: sfifa.rows, ...(create ? {} : { next, previousPhotos }) };
+  const operation = { id: new mongoose.Types.ObjectId().toString(), actorId: String(actor?.id || document.createdBy), actorName: actor?.name || '', date: new Date(), kind: create ? 'create' : 'update', phase: 'applying', beforeRows, rows, trackFabric, trackSfifa: hasTailoringSfifa(candidate), beforeSfifaRows, sfifaRows: sfifa.rows, ...(create ? {} : { next, previousPhotos }) };
   try {
     if (create) { if (trackFabric) order.fabricStock = { version: 1, rows: [] }; if (operation.trackSfifa) order.sfifaStock = { version: 1, rows: [] }; order.stockOperation = operation; order = await TailoringOrder.create(order.toObject()); }
     else { order.stockOperation = operation; await order.save(); }

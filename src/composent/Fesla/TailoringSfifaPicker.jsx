@@ -1,3 +1,4 @@
+import TailoringWorkerSfifaPicker from './TailoringWorkerSfifaPicker.jsx';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IoRefreshOutline } from 'react-icons/io5';
@@ -8,7 +9,7 @@ import { loadTailoringSfifaOptions } from './feslaApi.js';
 export default function TailoringSfifaPicker({ token, sfifa, savedStock, index, onChange, disabled, fields }) {
   const { t, i18n } = useTranslation();
   const [result, setResult] = useState(null), [attempt, setAttempt] = useState(0);
-  const stock = sfifa.stock, scope = token + ':' + attempt, enabled = Boolean(stock);
+  const stock = sfifa.stock, scope = token + ':' + attempt, enabled = Boolean(stock || sfifa.worker);
   const state = result?.scope === scope ? result : { loading: true, items: [] };
   useEffect(() => {
     if (!enabled) return;
@@ -29,7 +30,11 @@ export default function TailoringSfifaPicker({ token, sfifa, savedStock, index, 
   const inputClass = 'w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-blue-500 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800';
   const field = (key, title, child) => <div className="min-w-0"><label htmlFor={id(key)} className="mb-2 block text-sm font-semibold">{title}</label>{child}{error(key) && <p className="mt-2 text-xs text-rose-600" role="alert">{t('fesla.errors.' + error(key))}</p>}</div>;
   return <div className="min-w-0 space-y-4 rounded-xl border border-blue-200 bg-blue-50/50 p-4 dark:border-blue-900 dark:bg-blue-950/20 sm:col-span-2" data-tailoring-sfifa-picker>
-    {field('source', t('fesla.stockSfifa.source'), <select id={id('source')} className={inputClass} disabled={disabled} value={stock ? 'stock' : 'manual'} onChange={event => onChange({ ...sfifa, style: 'fabric', color1: '', color2: '', stock: event.target.value === 'stock' ? { stockId: '', variantId: '', meters: '3' } : undefined })}><option value="manual">{t('fesla.stockSfifa.manual')}</option><option value="stock">{t('fesla.stockSfifa.fromStock')}</option></select>)}
+    {field('source', t('fesla.stockSfifa.source'), <select id={id('source')} className={inputClass} disabled={disabled} value={stock ? 'stock' : sfifa.worker ? 'worker' : 'manual'} onChange={event => onChange({ ...sfifa, style: 'fabric', color1: '', color2: '', stock: event.target.value === 'stock' ? { stockId: '', variantId: '', meters: '3' } : undefined, worker: event.target.value === 'worker' ? { workerId: '', workId: '', stockId: '', meters: '3' } : undefined })}><option value="manual">{t('fesla.stockSfifa.manual')}</option><option value="stock">{t('fesla.stockSfifa.fromStock')}</option><option value="worker">{t('workerSfifa.source')}</option></select>)}
+    {sfifa.worker && <>
+      <button type="button" disabled={disabled || state.loading} onClick={() => setAttempt(value => value + 1)} className="inline-flex items-center gap-2 text-sm font-bold text-blue-700 dark:text-blue-300"><IoRefreshOutline aria-hidden="true" />{t('workerSfifa.refresh')}</button>
+      {state.loading ? <p role="status">{t('common.loading')}</p> : state.error ? <p role="alert" className="text-sm text-rose-600">{t('workerSfifa.unavailable')}</p> : <TailoringWorkerSfifaPicker sfifa={sfifa} savedStock={savedStock} state={state} index={index} onChange={onChange} disabled={disabled} fields={fields} inputClass={inputClass} />}
+    </>}
     {stock && <>
       <p className="text-xs leading-6 text-blue-800 dark:text-blue-200">{t('fesla.stockSfifa.hint')}</p>
       <button type="button" data-refresh-tailoring-sfifa disabled={disabled || state.loading} onClick={() => setAttempt(value => value + 1)} className="inline-flex items-center gap-2 text-sm font-bold text-blue-700 dark:text-blue-300"><IoRefreshOutline aria-hidden="true" />{t('workers.work.materials.refresh')}</button>

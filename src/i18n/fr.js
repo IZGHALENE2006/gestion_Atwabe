@@ -1,3 +1,4 @@
+import { workerSfifaFrench } from './workerSfifaUsage.js';
 import { shopReadyFrench } from './shopReadyProducts.js';
 import { customerLinksFrench } from './customerLinks.js';
 import { landingFrench } from './landing.js';
@@ -28,6 +29,7 @@ import { sfifaStockFrench } from "./sfifaStock.js";
 
 import { globalSearchFrench } from './globalSearch.js';
 export default {
+  workerSfifa: workerSfifaFrench,
   shopReady: shopReadyFrench,
   customerDebt: customerDebtFrench,
       customerLinks: customerLinksFrench,

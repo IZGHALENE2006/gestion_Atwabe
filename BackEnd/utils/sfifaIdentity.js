@@ -20,11 +20,17 @@ export function bindSfifaVariant(stock, variant) {
 }
 
 export async function currentSfifaViews(idAdmin, values, kind = 'order') {
-  const linked = value => kind === 'order' ? value.items?.some(row => row.sfifa?.stock) : value.materials?.length || value.materialOperations?.length || value.shopFlow?.materials?.length || value.tailoring?.items?.some(row => row.sfifa?.stock);
+  const linkedSfifa = row => row.sfifa?.stock || row.sfifa?.worker;
+  const linked = value => kind === 'order' ? value.items?.some(linkedSfifa) : value.materials?.length || value.materialOperations?.length || value.shopFlow?.materials?.length || value.tailoring?.items?.some(linkedSfifa);
   if (!values.some(linked)) return values;
   const stocks = await SfifaStock.find({ idAdmin }).lean();
   const lookup = new Map(stocks.flatMap(stock => (stock.variants || []).map(variant => [String(stock._id) + ':' + String(variant._id), sfifaVariantIdentity(stock, variant)])));
+  const production = new Map(stocks.flatMap(stock => (stock.production || []).map(work => [String(stock._id) + ':' + String(work._id), work])));
   const itemView = row => {
+    if (row.sfifa?.worker) {
+      const selection = row.sfifa.worker, work = production.get(String(selection.stockId) + ':' + String(selection.workId));
+      return work && String(work.workerId) === String(selection.workerId) ? { ...row, sfifa: { ...row.sfifa, width: work.sfifa.width, worker: { ...selection, family: work.sfifa.family, code: work.sfifa.code } } } : row;
+    }
     const selection = row.sfifa?.stock, identity = selection && lookup.get(String(selection.stockId) + ':' + String(selection.variantId));
     return identity ? { ...row, sfifa: { ...row.sfifa, width: identity.width, stock: { ...selection, family: identity.family, code: identity.code } } } : row;
   };

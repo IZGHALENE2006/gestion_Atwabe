@@ -32,7 +32,7 @@ export async function ensureSfifaStyleBalances(stock, session) {
       const marker = stock.tailoringStockOperations?.find(row => row.operationId === operation.id);
       rows = marker && !marker.returnedAt ? operation.sfifaRows : operation.beforeSfifaRows;
     }
-    for (const row of rows || []) if (same(row.stockId, stock._id)) consumption.push({ variantId: row.variantId, style: row.meterType, meters: row.meters });
+    for (const row of rows || []) if (!row.workId && same(row.stockId, stock._id)) consumption.push({ variantId: row.variantId, style: row.meterType, meters: row.meters });
   }
   for (const debit of debits) {
     const work = works.find(row => same(row._id, debit.workId));

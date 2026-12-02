@@ -250,7 +250,7 @@ export async function listSfifaRestocks(req, res) {
     const names = new Map(workers.map(worker => [String(worker._id), worker.name]));
     const entries = receipts.map((receipt, index) => ({
       index, date: receipt.date, quantity: receipt.quantity,
-      source: receipt.workerId || receipt.workId ? "worker" : "manual",
+      source: receipt.source === "tailoringReturn" ? "tailoringReturn" : receipt.workerId || receipt.workId ? "worker" : "manual",
       workerName: receipt.workerId || receipt.workId ? receipt.workerName || names.get(String(workerIdFor(receipt))) || "" : "",
       ...(receipt.styleMeters ? { styleMeters: Object.fromEntries(SFIFA_METER_TYPES.map(key => [key, receipt.styleMeters[key]])) } : {}),
     })).sort((a, b) => new Date(b.date) - new Date(a.date) || b.index - a.index).map(entry => ({ date: entry.date, quantity: entry.quantity, source: entry.source, workerName: entry.workerName, ...(entry.styleMeters ? { styleMeters: entry.styleMeters } : {}) }));

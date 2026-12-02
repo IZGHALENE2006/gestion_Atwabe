@@ -1,3 +1,4 @@
+import { requireUnusedSfifaWork } from '../utils/workerSfifaUsage.js';
 import { currentSfifaViews } from "../utils/sfifaIdentity.js";
 import { workerWorkEditable, validateWorkerWorkEdit, applyWorkerWorkEdit, workerEditSnapshot } from '../../shared/workerWorkEditing.js';
 import { editSfifaWork } from '../utils/sfifaProduction.js';
@@ -31,6 +32,7 @@ const sameCompletion = (event, quantity, body) => event?.quantity === quantity &
 const workLockKey = work => (trouserConsumesStock(work) ? `worker-trouser:${work.requestId}` : undefined) || (shopFlowOriginId(work) ? `shop-flow:${shopFlowOriginId(work)}` : undefined) || (work.tailoring || work.archivedTailoring)?.orderId || (usesWorkerMaterials(work.category, work.workType, work.garmentType) ? `worker-material:${work.requestId}` : undefined);
 const publicWork = (work, permissions) => {
   const result = {
+  ...(work.tailoringUses ? { tailoringUses: work.tailoringUses, sfifaUsageHistory: work.sfifaUsageHistory || [] } : {}),
   editPending: Boolean([...(work.materialOperations || []), ...(work.trouserStockOperations || [])].some(operation => operation.kind === 'edit' && operation.state === 'reserving')),
   edits: (work.edits || []).map(event => ({ requestId: event.requestId, date: event.date, createdBy: event.createdBy, actorName: event.actorName, before: event.before, after: event.after, beforeSnapshot: event.beforeSnapshot, afterSnapshot: event.afterSnapshot })),
   ...(shopWorkBarcode(work) ? { shopBarcode: shopWorkBarcode(work) } : {}),
@@ -48,7 +50,7 @@ const publicWork = (work, permissions) => {
   completedQuantity: work.completedQuantity, remainingQuantity: remainingWorkQuantity(work),
   ...(work.category === "sfifa" ? { sfifa: { width: work.sfifa.width, family: work.sfifa.family, code: work.sfifa.code } } : {}),
   __v: work.__v ?? 0, createdAt: work.createdAt, updatedAt: work.updatedAt,
-  completions: work.completions.map(event => ({ _id: event._id, quantity: event.quantity, before: event.before, after: event.after, date: event.date, ...(event.lineIds ? { lineIds: event.lineIds } : {}), ...(event.shopTrouserColorIds ? { shopTrouserColorIds: event.shopTrouserColorIds } : {}), ...(event.earningAmount !== undefined ? { earningAmount: event.earningAmount, earningMonth: event.earningMonth } : {}) })),
+  completions: work.completions.map(event => ({ _id: event._id, quantity: event.quantity, before: event.before, after: event.after, date: event.date, ...(event.lineIds ? { lineIds: event.lineIds } : {}), ...(event.shopTrouserColorIds ? { shopTrouserColorIds: event.shopTrouserColorIds } : {}), ...(event.stockQuantity !== undefined ? { stockQuantity: event.stockQuantity, tailoringQuantity: event.tailoringQuantity } : {}), ...(event.earningAmount !== undefined ? { earningAmount: event.earningAmount, earningMonth: event.earningMonth } : {}) })),
   additions: (work.additions || []).map(event => ({ _id: event._id, quantity: event.quantity, before: event.before, after: event.after, date: event.date, ...(event.lineIds ? { lineIds: event.lineIds } : {}), ...(event.shopTrouserColorIds ? { shopTrouserColorIds: event.shopTrouserColorIds } : {}) })),
   };
   if (permissions?.financials) return result;
@@ -417,7 +419,7 @@ export async function deleteWorkerWork(req, res) {
     if ((original.materialOperations?.length || original.trouserStockOperations?.length) && !original.deletedAt) return cancelWorkerWork(req, res);
     requireWorkerMaterialsReady(original);
     const result = work => res.json({ _id: work._id, deleted: true });
-    const mutate = work => { if (work.readyProductReservations?.length) throw fail('readyWorkInStock', 409); if (workerWorkCompleted(work)) throw fail("cannotCancelCompleted", 409); archiveWorkerAssignment(work, access.createdBy); };
+    const mutate = work => { requireUnusedSfifaWork(work); if (work.readyProductReservations?.length) throw fail('readyWorkInStock', 409); if (workerWorkCompleted(work)) throw fail("cannotCancelCompleted", 409); archiveWorkerAssignment(work, access.createdBy); };
     return await withOrderAssignmentLock(access.idAdmin, workLockKey(original), async () => {
       if (original.category === "sfifa") {
         const saved = await changeSfifaWork({ scope, body: req.body, replay: work => Boolean(work.deletedAt), mutate });

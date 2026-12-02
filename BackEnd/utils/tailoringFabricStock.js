@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { tailoringConsumedStockRows } from '../../shared/tailoringDelivery.js';
 import { ensureSfifaStyleBalances } from './sfifaStyleBalances.js';
 import SfifaStock from '../models/SfifaStock.js';
@@ -15,7 +16,8 @@ const same = (a, b) => String(a) === String(b);
 const units = value => Math.round(value * 1000);
 
 // Use a transaction when supported; standalone MongoDB uses a durable, replayable stock operation.
-export async function saveTailoringFabricStock(document, { create = false, trackFabric = Boolean(document.fabricStock || document.deductFabricStock) } = {}) {
+export async function saveTailoringFabricStock(document, { create = false, trackFabric = Boolean(document.fabricStock || document.deductFabricStock), actor } = {}) {
+  const context = { operationId: randomUUID(), actorId: actor?.id || document.createdBy, actorName: actor?.name || '', date: new Date() };
   let session;
   try {
     session = await mongoose.startSession();
@@ -50,7 +52,7 @@ export async function saveTailoringFabricStock(document, { create = false, track
         const stock = resolved.stocks.get(group.id) || await SfifaStock.findOne({ _id: group.id, idAdmin: order.idAdmin }).session(session);
         if (!stock) throw fail('sfifaStockUnavailable');
         await ensureSfifaStyleBalances(stock, session);
-        changeTailoringSfifa(stock, group);
+        changeTailoringSfifa(stock, group, false, context);
         const active = new Set((stock.tailoringOrderIds || []).map(String));
         if (resolved.rows.some(row => same(row.stockId, group.id))) active.add(String(order._id)); else active.delete(String(order._id));
         stock.tailoringOrderIds = [...active];
@@ -87,7 +89,7 @@ export async function saveTailoringFabricStock(document, { create = false, track
       return order.save({ session });
     });
   } catch (error) {
-    if (error.code === 20 || /Transaction numbers are only allowed|does not support retryable writes/i.test(error.message)) return saveStandaloneTailoringStock(document, { create, trackFabric });
+    if (error.code === 20 || /Transaction numbers are only allowed|does not support retryable writes/i.test(error.message)) return saveStandaloneTailoringStock(document, { create, trackFabric, actor });
     if (error.status || error.name === 'VersionError' || error.code === 11000) throw error;
     // Other database failures leave the transaction rolled back.
     throw fail('fabricStockUnavailable', 503);

@@ -30,9 +30,15 @@ const sfifaSelectionSchema = new mongoose.Schema({
   family: String, code: Number, meters: { type: Number, required: true, validate: value => (sfifaQuantityUnits(value) ?? 0) > 0 }, meterType: { type: String, enum: SFIFA_METER_TYPES },
 }, { _id: false });
 const sfifaStockRowSchema = new mongoose.Schema({
+  source: { type: String, enum: ['worker', 'stock'], default: undefined }, workId: mongoose.Schema.Types.ObjectId, workerId: mongoose.Schema.Types.ObjectId, orderId: mongoose.Schema.Types.ObjectId, clientName: String, workerName: String,
   ...sfifaSelectionSchema.obj, lineId: { type: String, required: true }, width: { type: String, enum: SFIFA_WIDTHS, required: true }, family: { type: String, required: true }, code: Number,
 }, { _id: false });
+const workerSfifaSelectionSchema = new mongoose.Schema({
+  stockId: { type: mongoose.Schema.Types.ObjectId, required: true }, workId: { type: mongoose.Schema.Types.ObjectId, required: true }, workerId: { type: mongoose.Schema.Types.ObjectId, required: true },
+  meters: { type: Number, required: true, validate: value => (sfifaQuantityUnits(value) ?? 0) > 0 }, family: String, code: Number, workerName: String,
+}, { _id: false });
 const sfifaSchema = new mongoose.Schema({
+  worker: { type: workerSfifaSelectionSchema },
   stock: { type: sfifaSelectionSchema },
   width: { type: String, enum: SFIFA_WIDTHS, required: true },
   style: { type: String, enum: SFIFA_STYLES, required: true },

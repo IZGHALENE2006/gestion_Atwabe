@@ -13,6 +13,7 @@ const receiptSchema = new mongoose.Schema({
   variantId: { type: mongoose.Schema.Types.ObjectId, default: undefined },
   width: { type: String, enum: SFIFA_STOCK_WIDTHS, default: undefined },
   family: { type: String, enum: SFIFA_STOCK_FAMILIES.map(row => row.value), default: undefined },
+  source: { type: String, enum: ['tailoringReturn'], default: undefined }, tailoringOrderId: { type: mongoose.Schema.Types.ObjectId, default: undefined },
   workId: { type: mongoose.Schema.Types.ObjectId, default: undefined },
   workerId: { type: mongoose.Schema.Types.ObjectId, ref: "TailoringWorker", default: undefined },
   workerName: { type: String, trim: true, maxlength: 160, default: undefined },
@@ -50,7 +51,7 @@ const schema = new mongoose.Schema({
   receipts: { type: [receiptSchema], default: [] },
   production: { type: [productionSchema], default: undefined },
   tailoringOrderIds: { type: [mongoose.Schema.Types.ObjectId], default: undefined },
-  tailoringStockOperations: { type: [new mongoose.Schema({ operationId: { type: String, required: true }, orderId: { type: mongoose.Schema.Types.ObjectId, required: true }, date: { type: Date, required: true }, returnedAt: Date }, { _id: false })], default: undefined },
+  tailoringStockOperations: { type: [new mongoose.Schema({ operationId: { type: String, required: true }, orderId: { type: mongoose.Schema.Types.ObjectId, required: true }, date: { type: Date, required: true }, returnedAt: Date, workerBefore: { type: [mongoose.Schema.Types.Mixed], default: undefined } }, { _id: false })], default: undefined },
   workerMaterialDebits: { type: [workerMaterialDebitSchema], default: undefined },
 }, { timestamps: true, optimisticConcurrency: true });
 schema.pre("validate", function () {
@@ -74,7 +75,8 @@ schema.pre("validate", function () {
         if (workerSfifaCreditsStock(work) || receipt) this.invalidate("production", "Client completion must not credit stock");
         continue;
       }
-      if (!receipt || String(receipt.workId) !== String(work._id) || String(receipt.workerId) !== String(work.workerId) || receipt.quantity !== event.quantity) this.invalidate("production", "Missing or inconsistent production receipt");
+      if (event.stockQuantity === 0) { if (receipt) this.invalidate('production', 'Zero net production must not create a stock receipt'); continue; }
+      if (!receipt || String(receipt.workId) !== String(work._id) || String(receipt.workerId) !== String(work.workerId) || receipt.quantity !== (event.stockQuantity ?? event.quantity)) this.invalidate("production", "Missing or inconsistent production receipt");
     }
   }
   if (new Set(this.receipts.map(receipt => receipt.requestId)).size !== this.receipts.length) this.invalidate("receipts", "Repeated stock receipt");

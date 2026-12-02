@@ -1,6 +1,6 @@
 import { tailoringCreditInput } from "./tailoringCredit.js";
 import { validateTailoringAdjustmentInput, validateTailoringDiscount, quoteTailoringAdjustments } from "./tailoringAdjustments.js";
-import { validateTailoringSfifaSelection } from "./tailoringSfifa.js";
+import { validateTailoringWorkerSfifaSelection, validateTailoringSfifaSelection } from "./tailoringSfifa.js";
 import { validateTailoringMeasurements, validateTailoringMeasurementNotes } from "./tailoringMeasurements.js";
 import { normalizeTailoringBarcode, tailoringOrderBarcode } from "./tailoringBarcode.js";
 
@@ -108,9 +108,11 @@ function validateSingleTailoringOrder(input) {
     const twoColors = ["twoTone", "gradient"].includes(style);
     const color1 = twoColors ? text(trim.color1, "sfifa.color1") : "";
     const color2 = twoColors ? text(trim.color2, "sfifa.color2") : "";
-    let stock;
+    let stock, worker;
     try { stock = validateTailoringSfifaSelection(trim.stock); } catch (error) { Object.assign(fields, error.fields); }
-    sfifa = { width, style, color1, color2, ...(stock ? { stock } : {}) };
+    try { worker = validateTailoringWorkerSfifaSelection(trim.worker); } catch (error) { Object.assign(fields, error.fields); }
+    if (stock && worker) fields['sfifa.worker.workId'] = 'chooseSfifaSource';
+    sfifa = { width, style, color1, color2, ...(stock ? { stock } : {}), ...(worker ? { worker } : {}) };
   }
   let measurements, measurementNotes;
   try {
@@ -164,7 +166,7 @@ export function validateTailoringOrder(input) {
   const automaticCosting = rawMode === true || rawMode === "true";
   if (automaticCosting && (!tailoringUsesSfifa(input) || input?.items === undefined)) throw Object.assign(new Error("invalidOrder"), { fields: { items: "itemsRequired" } });
   if (input?.items === undefined && input?.adjustments !== undefined) throw Object.assign(new Error("invalidOrder"), { fields: { items: "itemsRequired" } });
-  if (input?.items === undefined) { const value = validateSingleTailoringOrder(input); if (value.sfifa?.stock) throw Object.assign(new Error("invalidOrder"), { fields: { items: "itemsRequired" } }); return { ...value, ...credit }; }
+  if (input?.items === undefined) { const value = validateSingleTailoringOrder(input); if (value.sfifa?.stock || value.sfifa?.worker) throw Object.assign(new Error("invalidOrder"), { fields: { items: "itemsRequired" } }); return { ...value, ...credit }; }
   const fields = {}, seen = new Set();
   let rawItems = input.items;
   if (typeof rawItems === "string") { try { rawItems = JSON.parse(rawItems); } catch { rawItems = null; } }

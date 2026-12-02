@@ -1,3 +1,4 @@
+import { workerSfifaUseSchema, workerSfifaUsageHistorySchema } from './workerSfifaUsageSchema.js';
 import { readyProductReservationSchema } from './readyProductReservationSchema.js';
 import { isShopDjellabaBatch } from '../../shared/workerShopDjellaba.js';
 import { parseShopTrouserLength, activeTrouserStockOperations } from '../../shared/workerShopTrousers.js';
@@ -27,6 +28,7 @@ const sfifaSchema = new mongoose.Schema({
 const completionSchema = new mongoose.Schema({
   shopTrouserColorIds: { type: [String], default: undefined },
   lineIds: { type: [String], default: undefined },
+  stockQuantity: { ...quantityField(0), required: false, default: undefined }, tailoringQuantity: { ...quantityField(0), required: false, default: undefined },
   stockCredited: { type: Boolean, default: undefined },
   earningAmount: { type: Number, default: undefined, validate: value => value === undefined || tailoringMoneyCents(value) !== null },
   earningMonth: { type: String, default: undefined, validate: value => value === undefined || workerPayrollMonthValid(value) },
@@ -78,6 +80,7 @@ const shopFlowSchema = new mongoose.Schema({
   materials: { type: [workerMaterialRowSchema], default: [] },
 }, { _id: false });
 const schema = new mongoose.Schema({
+  tailoringUses: { type: [workerSfifaUseSchema], default: undefined }, sfifaUsageHistory: { type: [workerSfifaUsageHistorySchema], default: undefined },
   readyProductReservations: { type: [readyProductReservationSchema], default: undefined },
   relocatedAt: { type: Date, default: undefined },
   transfer: { type: mongoose.Schema.Types.Mixed, default: undefined },
@@ -136,6 +139,19 @@ const schema = new mongoose.Schema({
   requestFingerprint: { type: String, required: true },
 }, { timestamps: true, optimisticConcurrency: true });
 schema.pre("validate", function () {
+  if (this.tailoringUses?.length) {
+    const seen = new Set(); let pending = 0, settled = 0;
+    if (this.category !== 'sfifa' || !workerSfifaCreditsStock(this)) this.invalidate('tailoringUses', 'Only shop sfifa production can supply orders');
+    for (const use of this.tailoringUses) {
+      const key = use.orderId + ':' + use.lineId, amount = workQuantityUnits(use.meters, 'sfifa'), used = workQuantityUnits(use.settledMeters, 'sfifa');
+      if (seen.has(key) || used > amount) this.invalidate('tailoringUses', 'Invalid worker sfifa allocation');
+      seen.add(key); pending += amount - used; settled += used;
+    }
+    if (pending > workQuantityUnits(this.quantity, 'sfifa') - workQuantityUnits(this.completedQuantity, 'sfifa') || settled > workQuantityUnits(this.completedQuantity, 'sfifa')) this.invalidate('tailoringUses', 'Worker sfifa allocation exceeds production');
+  }
+  for (const event of this.completions) if (event.stockQuantity !== undefined || event.tailoringQuantity !== undefined) {
+    if (this.category !== 'sfifa' || !workerSfifaCreditsStock(this) || event.stockQuantity === undefined || event.tailoringQuantity === undefined || workQuantityUnits(event.stockQuantity, 'sfifa') + workQuantityUnits(event.tailoringQuantity, 'sfifa') !== workQuantityUnits(event.quantity, 'sfifa')) this.invalidate('completions', 'Net stock and order usage must equal completed production');
+  }
   if (this.shopDjellaba) {
     const rows = workerMaterialRows(this), ids = this.shopDjellaba.colorIds;
     if (rows.some(row => row.modelNumber !== this.shopDjellaba.modelNumber)) this.invalidate('shopDjellaba.modelNumber', 'Assigned pieces must keep the batch number');
