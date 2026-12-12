@@ -25,7 +25,7 @@ import { sfifaStockBarcode, formatSfifaCode } from '../../shared/sfifaStock.js';
 
 const aliases = {
   garmentType: { djellaba: 'جلابة جلابيب جلالب djellaba djellabas', jabador: 'جبادور جبادورات jabador', malakiya: 'ملكية مالكية malakiya', trousers: 'سروال سراويل pantalon pantalons', shirts: 'قميص أقمصة chemise chemises' },
-  category: { machine: 'آلة الالة machine', sfifa: 'سفيفة sfifa', finishing: 'تصفية finition', brim: 'بريم brim', trousers: 'سراويل سروال pantalons', shirts: 'قميص أقمصة chemises', mesbanto: 'مصبنة غسيل lavage blanchisserie' },
+  category: { machine: 'آلة الالة machine', sfifa: 'سفيفة sfifa', finishing: 'تصفية finition', brim: 'بريم brim', trousers: 'سراويل سروال pantalons', shirts: 'قميص أقمصة chemises', mesbanto: 'مصبنة غسيل lavage blanchisserie', aqad: 'العقاد عقاد aqad aakad aâkad boutons' },
   width: { thin: 'رقيقة رقيق fine thin', thick: 'عريضة عريض غليظة large thick' },
   type: { water: 'ماء الماء eau', electricity: 'كهرباء ضوء كهربائية électricité', internet: 'انترنت واي فاي wifi internet', rent: 'كراء إيجار loyer location', other: 'أخرى autre' },
 };

@@ -1,3 +1,6 @@
+import { workerExpectedWageCents } from '../../../shared/workerPayroll.js';
+import { WorkerCompletionWageLabel } from './WorkerCompletionPrice.jsx';
+import WorkerAqadDetails, { WorkerAqadRate } from './WorkerAqadDetails.jsx';
 import { WorkerSfifaBalance, WorkerSfifaHistory } from './WorkerSfifaUsage.jsx';
 import { completedTrouserColorIds } from "../../../shared/workerShopTrousers.js";
 import WorkerWorkEditHistory from './WorkerWorkEditHistory.jsx';
@@ -10,8 +13,8 @@ import { useTranslation } from "react-i18next";
 import { IoAddCircleOutline, IoCheckmarkCircleOutline, IoCloseOutline, IoDocumentTextOutline, IoLayersOutline, IoTimeOutline, IoWalletOutline } from "react-icons/io5";
 import { formatSfifaCode } from "../../../shared/sfifaStock.js";
 import { tailoringGarmentType } from "../../../shared/tailoring.js";
-import { workerHasPieceWages, workerHasPieceSelection, workerMaterialPending, workerPieceWageCents } from "../../../shared/workerMaterials.js";
-import { workerWageCents, workerWorkGarmentType, workerWorkType } from "../../../shared/workerWork.js";
+import { workerHasPieceWages, workerHasPieceSelection, workerMaterialPending } from "../../../shared/workerMaterials.js";
+import { workerWorkGarmentType, workerWorkType } from "../../../shared/workerWork.js";
 import "./workerWorkDetails.css";
 
 export default function WorkerWorkDetailsDialog({ work, worker, category, onClose }) {
@@ -29,7 +32,7 @@ export default function WorkerWorkDetailsDialog({ work, worker, category, onClos
   const completedIds = new Set(completions.flatMap(event => event.lineIds || []));
   const earned = completions.reduce((sum, event) => sum + Math.round((event.earningAmount || 0) * 100), 0) / 100;
   const unpriced = completions.filter(event => event.earningAmount === undefined).length;
-  const totalWageCents = pieceWages ? workerPieceWageCents(materials) : work.unitWage === undefined ? null : workerWageCents(work.unitWage, work.quantity, category);
+  const totalWageCents = workerExpectedWageCents(work);
   const progress = work.quantity ? Math.min(100, Math.max(0, work.completedQuantity / work.quantity * 100)) : 0;
   const completedColors = new Set(completedTrouserColorIds(work));
   const pending = workerMaterialPending(work), done = work.remainingQuantity === 0;
@@ -90,11 +93,12 @@ export default function WorkerWorkDetailsDialog({ work, worker, category, onClos
             {garmentType && field(t("workers.work.detailDialog.garmentType"), t(`fesla.garmentTypes.${garmentType}`))}
             {work.trouserType && field(t("workers.work.trousers.typeLabel"), t(`workers.work.trousers.styles.${work.trouserType}`))}
             {work.shopTrouser && <>{field(t("workers.work.materials.fabric"), <span dir="auto" data-detail-trouser-fabric>{work.shopTrouser.fabricType}{work.shopTrouser.fabricReference ? ` · ${work.shopTrouser.fabricReference}` : ""}</span>)}{field(t("workers.work.pieceCards.size"), <bdi dir="ltr" data-detail-trouser-size>{work.shopTrouser.size}</bdi>)}{work.shopTrouser.length !== undefined && <>{field(t("workers.work.shopTrousers.length"), <bdi data-detail-trouser-length>{work.shopTrouser.length}</bdi>)}{work.shopTrouser.metersPerPiece !== undefined && <>{field(t("workers.work.shopTrousers.metersPerPiece"), <bdi data-detail-trouser-meters>{number(work.shopTrouser.metersPerPiece)} {t("sfifaStock.unit")}</bdi>)}{field(t("workers.work.shopTrousers.totalMeters"), <bdi>{number(Math.round(work.shopTrouser.metersPerPiece * 1000) * work.quantity / 1000)} {t("sfifaStock.unit")}</bdi>)}</>}{field(t("workers.work.shopTrousers.colors"), <span className="worker-trouser-color-tags">{work.shopTrouser.colors.map(color => <span key={color.colorId} data-detail-trouser-color dir="auto" data-color-completed={completedColors.has(color.colorId)}><strong>{color.name}{color.number ? ` · ${color.number}` : ""}</strong><small>{t("workers.work.shopTrousers.oneTrouser")} · {t(completedColors.has(color.colorId) ? "workers.work.done" : work.completions.some(event => !event.shopTrouserColorIds) ? "workers.work.shopTrousers.untrackedColor" : "workers.work.inProgress")}</small></span>)}</span>)}</>}</>}
-            {canSeeFinancials && field(t("workers.payroll.wage"), pieceWages ? t("workers.work.pieceCards.variableWages") : work.unitWage === undefined ? t("workers.payroll.unpriced") : <><bdi>{money(work.unitWage)}</bdi><small>{t(isSfifa ? "workers.payroll.perMeter" : "workers.payroll.perPiece")}</small></>)}
+            {canSeeFinancials && field(t("workers.payroll.wage"), work.aqad ? <WorkerAqadRate rate={work.aqad} /> : pieceWages ? t("workers.work.pieceCards.variableWages") : work.unitWage === undefined ? t("workers.payroll.unpriced") : <><bdi>{money(work.unitWage)}</bdi><small>{t(isSfifa ? "workers.payroll.perMeter" : "workers.payroll.perPiece")}</small></>)}
             {canSeeFinancials && totalWageCents !== null && field(t("workers.work.pieceCards.totalWages"), <bdi>{money(totalWageCents / 100)}</bdi>)}
           </dl>
           {isSfifa && <div className="work-detail-sfifa"><span>{t(`sfifaStock.widths.${work.sfifa.width}`)}</span><bdi dir="auto">{workerSfifaNumberLabel(work.sfifa, t)}</bdi>{work.sfifa.code !== undefined && <bdi dir="ltr">{workerSfifaFamilyLabel(work.sfifa.family, t)}</bdi>}</div>}
         </section>
+        {work.aqad && <WorkerAqadDetails work={work} showFinancials={canSeeFinancials} />}
         {work.tailoring && <section className="work-detail-section" data-work-order-details>
           <div className="work-detail-section-heading"><h3>{t("workers.work.orderGarments")}</h3><bdi className="work-detail-barcode" dir="ltr">{work.tailoring.barcode}</bdi></div>
           <dl className="work-detail-fields">
@@ -138,9 +142,10 @@ export default function WorkerWorkDetailsDialog({ work, worker, category, onClos
             <article className="work-detail-event"><div className="work-detail-event-heading"><strong><span>{t(`workers.work.detailDialog.${tab === "completions" ? "completed" : "added"}`)}</span><b className="work-detail-event-quantity">+ {quantity(event.quantity)}</b></strong><time dateTime={event.date}>{date(event.date)}</time></div>
               <p className="work-detail-event-balance">{t(tab === "additions" ? "workers.work.increaseEntry" : isSfifa ? "workers.work.sfifa.balanceEntry" : "workers.work.balanceEntry", { before: number(event.before), after: number(event.after) })}</p>
               {isSfifa && tab === "completions" && event.stockQuantity !== undefined && <p className="mt-2 text-sm text-blue-700 dark:text-blue-300" data-sfifa-completion-net>{t("workerSfifa.completion", { stock: number(event.stockQuantity), used: number(event.tailoringQuantity) })}</p>}{canSeeFinancials && tab === "completions" && <div className="work-detail-event-earning"><IoWalletOutline aria-hidden="true" /><span>{t("workers.payroll.earnedShort")}</span><strong>{event.earningAmount === undefined ? t("workers.payroll.unpriced") : <bdi>{money(event.earningAmount)}</bdi>}</strong></div>}
+              {canSeeFinancials && tab === "completions" && event.completionWage !== undefined && <p className="mt-2 text-sm text-blue-700 dark:text-blue-300" data-completion-price-history>{t("workers.work.completionPricing.changed")}: <strong><WorkerCompletionWageLabel work={work} wage={event.completionWage} /></strong></p>}
               {tab === "completions" && pieceNumbers.length > 0 && <p className="work-detail-event-pieces">{t("workers.work.pieceCards.completedNumbers", { numbers: pieceNumbers.join(i18n.language === "ar" ? "، " : ", ") })}</p>}
               {work.shopDjellaba && event.lineIds?.length > 0 && <p className="worker-trouser-color-tags">{event.lineIds.map(id => { const row = materials.find(row => row.lineId === id); return <span key={id} dir="auto" data-djellaba-history-color>{row?.fabricColor}</span>; })}</p>}
-              {event.shopTrouserColorIds && <p className="worker-trouser-color-tags">{event.shopTrouserColorIds.map(id => { const color = work.shopTrouser.colors.find(color => color.colorId === id); return <span key={id} dir="auto">{color?.name}{color?.number ? ` · ${color.number}` : ""}</span>; })}</p>}
+              {event.aqadColors && <p className="worker-trouser-color-tags" data-aqad-history-colors>{event.aqadColors.map(row => <span key={row.colorId} dir="auto">{t("workers.work.aqad.historyColor", { name: work.aqad.colors.find(color => color.colorId === row.colorId)?.name || "", count: number(row.quantity) })}</span>)}</p>}{event.shopTrouserColorIds && <p className="worker-trouser-color-tags">{event.shopTrouserColorIds.map(id => { const color = work.shopTrouser.colors.find(color => color.colorId === id); return <span key={id} dir="auto">{color?.name}{color?.number ? ` · ${color.number}` : ""}</span>; })}</p>}
             </article>
           </li>;
         })}</ol> : <div className="work-detail-empty"><IoTimeOutline aria-hidden="true" /><h4>{t(`workers.work.detailDialog.${tab === "completions" ? "emptyCompletions" : "emptyAdditions"}`)}</h4><p>{t(tab === "completions" ? "workers.work.noCompletions" : "workers.work.detailDialog.noAdditions")}</p></div>}

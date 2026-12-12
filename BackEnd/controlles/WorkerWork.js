@@ -1,3 +1,5 @@
+import { parseCompletionWage, sameCompletionPricing } from '../../shared/workerCompletionPricing.js';
+import { aqadSelectionKey } from '../../shared/workerAqad.js';
 import { requireUnusedSfifaWork } from '../utils/workerSfifaUsage.js';
 import { currentSfifaViews } from "../utils/sfifaIdentity.js";
 import { workerWorkEditable, validateWorkerWorkEdit, applyWorkerWorkEdit, workerEditSnapshot } from '../../shared/workerWorkEditing.js';
@@ -28,10 +30,11 @@ import { assignSfifaWork, changeSfifaWork, completeSfifaWork, findSfifaWork, lis
 import { loadClientAssignments, blockingAssignments, describeBlockingAssignments, withOrderAssignmentLock, readyClientLineIds, requireClientPreviousStage } from "../utils/workerAvailability.js";
 
 const fail = (message, status) => Object.assign(new Error(message), { status });
-const sameCompletion = (event, quantity, body) => event?.quantity === quantity && (event.lineIds === undefined || workerPieceSelectionKey(event.lineIds) === workerPieceSelectionKey(body?.lineIds)) && workerPieceSelectionKey(event?.shopTrouserColorIds) === workerPieceSelectionKey(body?.colorIds);
+const sameCompletion = (event, quantity, body) => event?.quantity === quantity && sameCompletionPricing(event, body) && (event.lineIds === undefined || workerPieceSelectionKey(event.lineIds) === workerPieceSelectionKey(body?.lineIds)) && workerPieceSelectionKey(event?.shopTrouserColorIds) === workerPieceSelectionKey(body?.colorIds) && aqadSelectionKey(event?.aqadColors) === aqadSelectionKey(body?.aqadColors);
 const workLockKey = work => (trouserConsumesStock(work) ? `worker-trouser:${work.requestId}` : undefined) || (shopFlowOriginId(work) ? `shop-flow:${shopFlowOriginId(work)}` : undefined) || (work.tailoring || work.archivedTailoring)?.orderId || (usesWorkerMaterials(work.category, work.workType, work.garmentType) ? `worker-material:${work.requestId}` : undefined);
 const publicWork = (work, permissions) => {
   const result = {
+  ...(work.aqad ? { aqad: work.aqad } : {}),
   ...(work.tailoringUses ? { tailoringUses: work.tailoringUses, sfifaUsageHistory: work.sfifaUsageHistory || [] } : {}),
   editPending: Boolean([...(work.materialOperations || []), ...(work.trouserStockOperations || [])].some(operation => operation.kind === 'edit' && operation.state === 'reserving')),
   edits: (work.edits || []).map(event => ({ requestId: event.requestId, date: event.date, createdBy: event.createdBy, actorName: event.actorName, before: event.before, after: event.after, beforeSnapshot: event.beforeSnapshot, afterSnapshot: event.afterSnapshot })),
@@ -50,8 +53,8 @@ const publicWork = (work, permissions) => {
   completedQuantity: work.completedQuantity, remainingQuantity: remainingWorkQuantity(work),
   ...(work.category === "sfifa" ? { sfifa: { width: work.sfifa.width, family: work.sfifa.family, code: work.sfifa.code } } : {}),
   __v: work.__v ?? 0, createdAt: work.createdAt, updatedAt: work.updatedAt,
-  completions: work.completions.map(event => ({ _id: event._id, quantity: event.quantity, before: event.before, after: event.after, date: event.date, ...(event.lineIds ? { lineIds: event.lineIds } : {}), ...(event.shopTrouserColorIds ? { shopTrouserColorIds: event.shopTrouserColorIds } : {}), ...(event.stockQuantity !== undefined ? { stockQuantity: event.stockQuantity, tailoringQuantity: event.tailoringQuantity } : {}), ...(event.earningAmount !== undefined ? { earningAmount: event.earningAmount, earningMonth: event.earningMonth } : {}) })),
-  additions: (work.additions || []).map(event => ({ _id: event._id, quantity: event.quantity, before: event.before, after: event.after, date: event.date, ...(event.lineIds ? { lineIds: event.lineIds } : {}), ...(event.shopTrouserColorIds ? { shopTrouserColorIds: event.shopTrouserColorIds } : {}) })),
+  completions: work.completions.map(event => ({ ...(event.aqadColors ? { aqadColors: event.aqadColors } : {}), _id: event._id, quantity: event.quantity, before: event.before, after: event.after, date: event.date, ...(event.completionWage !== undefined ? { completionWage: event.completionWage } : {}), ...(event.lineIds ? { lineIds: event.lineIds } : {}), ...(event.shopTrouserColorIds ? { shopTrouserColorIds: event.shopTrouserColorIds } : {}), ...(event.stockQuantity !== undefined ? { stockQuantity: event.stockQuantity, tailoringQuantity: event.tailoringQuantity } : {}), ...(event.earningAmount !== undefined ? { earningAmount: event.earningAmount, earningMonth: event.earningMonth } : {}) })),
+  additions: (work.additions || []).map(event => ({ ...(event.aqadColors ? { aqadColors: event.aqadColors } : {}), _id: event._id, quantity: event.quantity, before: event.before, after: event.after, date: event.date, ...(event.lineIds ? { lineIds: event.lineIds } : {}), ...(event.shopTrouserColorIds ? { shopTrouserColorIds: event.shopTrouserColorIds } : {}) })),
   };
   if (permissions?.financials) return result;
   // Preserve piece selection without exposing the wages used to calculate earnings.
@@ -60,7 +63,7 @@ const publicWork = (work, permissions) => {
     if (Array.isArray(value)) return value.map(hide);
     if (!value || typeof value !== 'object' || value instanceof Date || value instanceof mongoose.Types.ObjectId) return value;
     const row = value.toObject ? value.toObject() : value;
-    return Object.fromEntries(Object.entries(row).filter(([key]) => !['unitWage', 'earningAmount', 'earningMonth'].includes(key)).map(([key, child]) => [key, hide(child)]));
+    return Object.fromEntries(Object.entries(row).filter(([key]) => !['unitWage', 'earningAmount', 'earningMonth', 'rateAmount', 'completionWage'].includes(key)).map(([key, child]) => [key, hide(child)]));
   };
   return hide(result);
 };
@@ -163,7 +166,7 @@ export async function listWorkerFabricOptions(req, res) {
   try {
     const { idAdmin } = await workerAccessFor(req, ['assign', 'increase', 'editWork']), worker = await workerFor(req, idAdmin);
     if (worker.deletedAt) throw fail('workerDeleted', 409);
-    if (!workerCategories(worker).includes('trousers')) throw fail('workerSectionChanged', 409);
+    if (!workerCategories(worker).some(category => ['trousers', 'aqad'].includes(category))) throw fail('workerSectionChanged', 409);
     const fabrics = await Fabric.find({ idAdmin }).select('type reference colors._id colors.name colors.number colors.pieces.meters').sort({ type: 1, _id: 1 }).lean();
     res.json({ fabrics: fabrics.map(fabric => ({ _id: fabric._id, type: fabric.type, reference: fabric.reference || '', colors: (fabric.colors || []).map(color => ({ _id: color._id, name: color.name, number: color.number || '', meters: color.pieces.reduce((sum, piece) => sum + Math.round(piece.meters * 1000), 0) / 1000 })) })) });
   } catch (error) { sendError(res, error, 'loadMaterialsFailed'); }
@@ -184,6 +187,20 @@ async function resolveShopTrouser(input, idAdmin) {
   const { colorIds, ...shopTrouser } = input.shopTrouser;
   const colors = colorIds ? await resolveShopTrouserColors(input.shopTrouser, idAdmin) : undefined;
   return { ...input, productName: fabric.type, shopTrouser: { ...shopTrouser, ...(colors ? { colors } : {}), fabricType: fabric.type, fabricReference: fabric.reference || '' } };
+}
+async function resolveAqadColors(aqad, idAdmin, field = 'aqad.colors') {
+  const fabric = await Fabric.findOne({ _id: aqad.fabricId, idAdmin });
+  if (!fabric) throw fail('materialStockUnavailable', 409);
+  const colors = aqad.colors.map(row => {
+    const color = fabric.colors.find(color => String(color._id) === row.colorId);
+    if (!color) throw Object.assign(fail('invalidWork', 409), { fields: { [field]: 'aqadColorsChanged' } });
+    return { ...row, name: color.name, number: color.number || '' };
+  });
+  return { ...aqad, fabricType: fabric.type, fabricReference: fabric.reference || '', colors };
+}
+async function resolveAqadWork(input, idAdmin) {
+  const aqad = await resolveAqadColors(input.aqad, idAdmin);
+  return { ...input, productName: aqad.fabricType, aqad };
 }
 export async function addWorkerWork(req, res) {
   let access, requestId, fingerprint, input;
@@ -210,7 +227,7 @@ export async function addWorkerWork(req, res) {
         return res.json(publicWork(existing, access.permissions));
       }
       if (!workerCategories(worker).includes(input.category)) throw fail("workerSectionChanged", 409);
-      const details = input.shopOriginId ? await resolveShopFlow(input, access.idAdmin) : input.orderId ? await resolveClientWork(input, access.idAdmin) : input.shopTrouser ? await resolveShopTrouser(input, access.idAdmin) : input;
+      const details = input.aqad ? await resolveAqadWork(input, access.idAdmin) : input.shopOriginId ? await resolveShopFlow(input, access.idAdmin) : input.orderId ? await resolveClientWork(input, access.idAdmin) : input.shopTrouser ? await resolveShopTrouser(input, access.idAdmin) : input;
       const rows = input.materials ? await resolveWorkerMaterials(input.materials, details, access.idAdmin) : null;
       const trouserRows = trouserConsumesStock(details) ? await resolveTrouserStock(details.shopTrouser, details.shopTrouser.colors.map(color => String(color.colorId)), access.idAdmin) : null;
       const work = await WorkerWork.create({ ...details, ...(input.shopDjellaba ? { productName: rows[0].fabricType } : {}), ...(trouserRows ? { materialStatus: 'pending', trouserStockOperations: [makeTrouserStockOperation('assign', requestId, trouserRows, access.createdBy)] } : {}), ...(rows ? { materialStatus: 'pending', materialOperations: [makeWorkerMaterialOperation('assign', requestId, rows, access.createdBy)] } : {}), workerId: worker._id, idAdmin: access.idAdmin, createdBy: access.createdBy, requestId, requestFingerprint: fingerprint });
@@ -235,6 +252,7 @@ export async function completeWorkerWork(req, res) {
   let scope, requestId, quantity, access;
   try {
     access = await workerAccessFor(req, "complete");
+    if (parseCompletionWage(req.body?.completionWage) !== undefined && !access.permissions.financials) throw fail("forbidden", 403);
     const worker = await workerFor(req, access.idAdmin);
     if (!mongoose.isObjectIdOrHexString(req.params.workId)) throw fail("workNotFound", 404);
     scope = { _id: req.params.workId, workerId: worker._id, idAdmin: access.idAdmin };
@@ -258,10 +276,10 @@ export async function completeWorkerWork(req, res) {
     const version = typeof rawVersion === "number" ? rawVersion : /^\d+$/.test(rawVersion || "") ? Number(rawVersion) : NaN;
     if (!Number.isSafeInteger(version) || version !== work.__v) throw fail("workConflict", 409);
     const remaining = work.quantity - work.completedQuantity;
-    const { lineIds, colorIds } = validateWorkerCompletion(req.body, remaining, work.category, work);
-    const date = new Date(), earning = workerCompletionEarning(work, quantity, date, lineIds);
+    const { lineIds, colorIds, aqadColors } = validateWorkerCompletion(req.body, remaining, work.category, work);
+    const date = new Date(), earning = workerCompletionEarning(work, quantity, date, lineIds, req.body?.completionWage);
     work.completedQuantity += quantity;
-    work.completions.push({ requestId, quantity, before: remaining, after: remaining - quantity, ...(lineIds ? { lineIds } : {}), ...(colorIds ? { shopTrouserColorIds: colorIds } : {}), ...earning, date, createdBy: access.createdBy, sequence: nextWorkSequence(work) });
+    work.completions.push({ ...(aqadColors ? { aqadColors } : {}), requestId, quantity, before: remaining, after: remaining - quantity, ...(lineIds ? { lineIds } : {}), ...(colorIds ? { shopTrouserColorIds: colorIds } : {}), ...earning, date, createdBy: access.createdBy, sequence: nextWorkSequence(work) });
     await work.save();
     res.status(201).json(publicWork(work, access.permissions));
   } catch (error) {
@@ -363,6 +381,7 @@ export async function increaseWorkerWork(req, res) {
       if (!previous) return false;
       const input = validateWorkerIncrease(req.body, work, { checkLimits: false });
       if (previous.quantity !== input.quantity || JSON.stringify(previous.lineIds ? [...previous.lineIds].sort() : []) !== JSON.stringify(input.lineIds || [])) throw fail("workRequestConflict", 409);
+      if (aqadSelectionKey(previous.aqadColors) !== aqadSelectionKey(input.aqadColors)) throw fail('workRequestConflict', 409);
       if (JSON.stringify(previous.shopTrouserColorIds ? [...previous.shopTrouserColorIds].sort() : []) !== JSON.stringify(input.shopTrouser?.colorIds || [])) throw fail('workRequestConflict', 409);
       if (workerMaterialInputKey(operation?.rows) !== workerMaterialInputKey(input.materials)) throw fail('workRequestConflict', 409);
       return true;
@@ -377,6 +396,7 @@ export async function increaseWorkerWork(req, res) {
       const details = input.lineIds ? await resolveClientWork({ category: work.category, workType: "client", orderId: String(work.tailoring.orderId), lineIds: input.lineIds }, access.idAdmin) : null;
       const rows = input.materials ? await resolveWorkerMaterials(input.materials, details || work, access.idAdmin) : null;
       if (details && work.category === "trousers" && details.trouserType !== work.trouserType) throw Object.assign(fail("invalidWork", 400), { fields: { lineIds: "mixedTrouserTypes" } });
+      if (work.aqad && input.aqadColors) input.aqadColors = (await resolveAqadColors({ ...work.aqad.toObject(), colors: input.aqadColors }, access.idAdmin, "aqadColors")).colors;
       const colors = input.shopTrouser ? await resolveShopTrouserColors({ fabricId: work.shopTrouser.fabricId, ...input.shopTrouser }, access.idAdmin) : null;
       const trouserRows = trouserConsumesStock(work) ? await resolveTrouserStock(work.shopTrouser, input.shopTrouser.colorIds, access.idAdmin) : null;
       applyWorkerIncrease(work, input, requestId, access.createdBy);

@@ -1,4 +1,4 @@
-export const WORKER_CATEGORIES = ["machine", "sfifa", "finishing", "brim", "trousers", "shirts", "mesbanto"];
+export const WORKER_CATEGORIES = ["machine", "sfifa", "finishing", "brim", "trousers", "shirts", "mesbanto", "aqad"];
 
 // Existing records use one category; new records may belong to several sections.
 export function workerCategories(worker) {

@@ -1,3 +1,4 @@
+import { sameCompletionPricing } from '../../shared/workerCompletionPricing.js';
 import { settleWorkerSfifaUses, requireUnusedSfifaWork } from './workerSfifaUsage.js';
 import { readyWorkerSfifaStock } from './workerSfifaPendingStock.js';
 import { findSfifaIdentity } from "./sfifaIdentity.js";
@@ -95,7 +96,7 @@ export async function completeSfifaWork({ scope, body, requestId, quantity, crea
       if (work.additions?.some(event => event.requestId === requestId)) throw fail("workRequestConflict", 409);
       const previous = work.completions.find(event => event.requestId === requestId);
       if (previous) {
-        if (previous.quantity !== quantity) throw fail("workRequestConflict", 409);
+        if (previous.quantity !== quantity || !sameCompletionPricing(previous, body)) throw fail("workRequestConflict", 409);
         return { status: 200, work };
       }
       const raw = body?.version, version = typeof raw === "number" ? raw : /^\d+$/.test(raw || "") ? Number(raw) : NaN;
@@ -118,7 +119,7 @@ export async function completeSfifaWork({ scope, body, requestId, quantity, crea
         work.sfifa.variantId = (variant || stock.variants.find(entry => sfifaVariantMatches(stock, entry, work.sfifa)))._id;
         stock.quantity = (sfifaQuantityUnits(stock.quantity, { max: SFIFA_STOCK_GROUP_LIMIT }) + sfifaQuantityUnits(stockQuantity)) / SFIFA_STOCK_SCALE;
       }
-      const date = new Date(), earning = workerCompletionEarning(work, quantity, date);
+      const date = new Date(), earning = workerCompletionEarning(work, quantity, date, undefined, body?.completionWage);
       work.completedQuantity = (workQuantityUnits(work.completedQuantity, "sfifa") + sfifaQuantityUnits(quantity)) / SFIFA_STOCK_SCALE;
       work.completions.push({ requestId, quantity, before: remaining, after: (sfifaQuantityUnits(remaining) - sfifaQuantityUnits(quantity)) / SFIFA_STOCK_SCALE, stockCredited, ...(usage || {}), ...earning, date, createdBy, sequence: nextWorkSequence(work) });
       work.__v += 1; work.updatedAt = date;

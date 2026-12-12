@@ -1,3 +1,5 @@
+import { workerAqadSchema, aqadColorQuantitySchema } from './workerAqadSchema.js';
+import { aqadWageCents, validateAqadColors } from '../../shared/workerAqad.js';
 import { workerSfifaUseSchema, workerSfifaUsageHistorySchema } from './workerSfifaUsageSchema.js';
 import { readyProductReservationSchema } from './readyProductReservationSchema.js';
 import { isShopDjellabaBatch } from '../../shared/workerShopDjellaba.js';
@@ -26,6 +28,8 @@ const sfifaSchema = new mongoose.Schema({
   code: { type: Number, required: function () { return this.family !== SFIFA_CUSTOMER_FAMILY; }, validate: function (value) { return this.family === SFIFA_CUSTOMER_FAMILY ? value === undefined : sfifaCodeNumber(value, this.family) !== null; } },
 }, { _id: false });
 const completionSchema = new mongoose.Schema({
+  completionWage: { type: Number, default: undefined, validate: value => value === undefined || tailoringMoneyCents(value) !== null },
+  aqadColors: { type: [aqadColorQuantitySchema], default: undefined },
   shopTrouserColorIds: { type: [String], default: undefined },
   lineIds: { type: [String], default: undefined },
   stockQuantity: { ...quantityField(0), required: false, default: undefined }, tailoringQuantity: { ...quantityField(0), required: false, default: undefined },
@@ -41,6 +45,7 @@ const completionSchema = new mongoose.Schema({
   createdBy: { type: mongoose.Schema.Types.ObjectId, required: true },
 });
 const additionSchema = new mongoose.Schema({
+  aqadColors: { type: [aqadColorQuantitySchema], default: undefined },
   shopTrouserColorIds: { type: [String], default: undefined },
   requestId: { type: String, required: true, match: requestPattern },
   sequence: { type: Number, required: true, min: 1, validate: Number.isSafeInteger },
@@ -80,6 +85,7 @@ const shopFlowSchema = new mongoose.Schema({
   materials: { type: [workerMaterialRowSchema], default: [] },
 }, { _id: false });
 const schema = new mongoose.Schema({
+  aqad: { type: workerAqadSchema, default: undefined },
   tailoringUses: { type: [workerSfifaUseSchema], default: undefined }, sfifaUsageHistory: { type: [workerSfifaUsageHistorySchema], default: undefined },
   readyProductReservations: { type: [readyProductReservationSchema], default: undefined },
   relocatedAt: { type: Date, default: undefined },
@@ -172,25 +178,35 @@ schema.pre("validate", function () {
     const order = this.tailoring || this.archivedTailoring, rows = workerMaterialRows(this);
     if (!supportsWorkerMaterialHistory(this.category, this.workType, order ? tailoringGarmentType(order) : this.garmentType) || new Set(rows.map(row => row.lineId)).size !== rows.length || rows.length > this.quantity || (order && rows.some(row => !order.lineIds.includes(row.lineId)))) this.invalidate('materialOperations', 'Invalid garment materials');
   }
+  if (this.aqad) {
+    const rows = this.aqad.colors, ids = rows.map(row => String(row.colorId));
+    if (this.category !== 'aqad' || this.workType !== 'shop' || !rows.length || new Set(ids).size !== ids.length || rows.reduce((sum, row) => sum + row.quantity, 0) !== this.quantity || aqadWageCents(this.aqad, this.quantity) === null || this.unitWage !== aqadWageCents(this.aqad, 1) / 100) this.invalidate('aqad', 'Invalid aqad assignment or rate');
+    const remaining = new Map(rows.map(row => [String(row.colorId), row.quantity]));
+    for (const event of this.additions) for (const row of event.aqadColors || []) remaining.set(String(row.colorId), (remaining.get(String(row.colorId)) || 0) - row.quantity);
+    if ([...remaining.values()].some(value => value < 0) || [...remaining.values()].reduce((sum, value) => sum + value, 0) !== (this.initialQuantity ?? this.quantity)) this.invalidate('aqad', 'Invalid initial color quantities');
+    const events = [...this.completions.map(event => ({ event, addition: false })), ...this.additions.map(event => ({ event, addition: true }))].sort((a, b) => a.event.sequence - b.event.sequence);
+    for (const { event, addition } of events) {
+      try {
+        const selected = validateAqadColors((event.aqadColors || []).map(row => ({ colorId: String(row.colorId), quantity: row.quantity })), 'aqadColors');
+        if (selected.reduce((sum, row) => sum + row.quantity, 0) !== event.quantity) throw new Error('quantity');
+        for (const row of selected) {
+          if (!remaining.has(row.colorId)) throw new Error('color');
+          remaining.set(row.colorId, remaining.get(row.colorId) + (addition ? row.quantity : -row.quantity));
+          if (remaining.get(row.colorId) < 0) throw new Error('remaining');
+        }
+      } catch { this.invalidate('aqad', 'Invalid aqad color history'); }
+    }
+  } else if ([...this.completions, ...this.additions].some(event => event.aqadColors !== undefined)) this.invalidate('aqad', 'Unexpected aqad color history');
   const pieceWages = workerHasPieceWages(this), rows = workerMaterialRows(this), pricedEvents = [];
   if (pieceWages && (this.unitWage !== undefined || rows.length !== this.quantity || workerPieceWageCents(rows) === null)) this.invalidate('materialOperations', 'Invalid per-piece wages');
   let pricedCompleted = 0;
   const stagePieceIds = this.shopFlow?.materials.length === this.quantity ? this.shopFlow.materials.map(row => row.lineId) : null, completedStagePieces = new Set();
   for (const event of this.completions) {
     if (event.stockCredited !== undefined && (this.category !== "sfifa" || typeof event.stockCredited !== "boolean" || (event.stockCredited === false && workerSfifaCreditsStock(this)) || (event.stockCredited === true && this.sfifa?.family === SFIFA_CUSTOMER_FAMILY))) this.invalidate("completions", "Invalid completion stock effect");
-    if (pieceWages) {
-      try {
-        const expected = workerCompletionEarning({ category: this.category, workType: this.workType, materials: rows, completions: pricedEvents }, event.quantity, event.date, event.lineIds);
-        if (event.earningAmount !== expected.earningAmount || event.earningMonth !== expected.earningMonth) this.invalidate('completions', 'Inconsistent per-piece earnings');
-      } catch { this.invalidate('completions', 'Invalid completed pieces'); }
-    } else if (this.unitWage === undefined) {
-      if (event.earningAmount !== undefined || event.earningMonth !== undefined) this.invalidate("completions", "Unpriced work cannot have earnings");
-    } else {
-      try {
-        const expected = workerCompletionEarning({ category: this.category, unitWage: this.unitWage, completedQuantity: pricedCompleted }, event.quantity, event.date);
-        if (event.earningAmount !== expected.earningAmount || event.earningMonth !== expected.earningMonth) this.invalidate("completions", "Inconsistent completion earnings");
-      } catch { this.invalidate("completions", "Invalid completion earnings"); }
-    }
+    try {
+      const expected = workerCompletionEarning({ category: this.category, workType: this.workType, unitWage: this.unitWage, aqad: this.aqad, materials: rows, completedQuantity: pricedCompleted, completions: pricedEvents }, event.quantity, event.date, event.lineIds, event.completionWage);
+      if (event.earningAmount !== expected.earningAmount || event.earningMonth !== expected.earningMonth) this.invalidate('completions', 'Inconsistent completion earnings');
+    } catch { this.invalidate('completions', 'Invalid completion earnings'); }
     const scale = this.category === "sfifa" ? 1000 : 1;
     if (stagePieceIds) {
       if (this.shopFlow.lineIds && event.lineIds === undefined || event.lineIds !== undefined && (event.lineIds.length !== event.quantity || new Set(event.lineIds).size !== event.lineIds.length || event.lineIds.some(id => !stagePieceIds.includes(id) || completedStagePieces.has(id)))) this.invalidate('completions', 'Invalid completed stage pieces');

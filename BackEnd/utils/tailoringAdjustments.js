@@ -1,3 +1,4 @@
+import { expensesWithFourFille, fourFilleCostsTotal } from '../../shared/tailoringFourFilleCosts.js';
 import { tailoringCostSettingsModel } from './tailoringCostSettings.js';
 import { quoteTailoringAdjustments, validateTailoringDiscount, tailoringAllowsFourFille } from '../../shared/tailoringAdjustments.js';
 import { tailoringMoneyCents } from '../../shared/tailoring.js';
@@ -14,16 +15,21 @@ export async function applyTailoringAdjustments(value, idAdmin, current, permiss
     return value;
   }
   if (!permissions.discount && discountsChanged(value, current)) throw fail('forbidden', 403);
-  let rate, settingsVersion;
+  let rate, unitCost, settingsVersion;
   if (current?.adjustments) {
-    rate = current.adjustments.fourFilleUnitPrice; settingsVersion = current.adjustments.settingsVersion;
+    rate = current.adjustments.fourFilleUnitPrice; unitCost = current.adjustments.fourFilleUnitCost ?? 0; settingsVersion = current.adjustments.settingsVersion;
   } else {
     const settings = await tailoringCostSettingsModel(value.garmentType).findOne({ idAdmin });
-    rate = tailoringAllowsFourFille(value.garmentType) ? settings?.fourFillePrice ?? 0 : 0; settingsVersion = settings?.__v ?? null;
+    rate = tailoringAllowsFourFille(value.garmentType) ? settings?.fourFillePrice ?? 0 : 0; unitCost = tailoringAllowsFourFille(value.garmentType) ? settings?.fourFilleCostPrice ?? 0 : 0; settingsVersion = settings?.__v ?? null;
   }
   if (tailoringMoneyCents(rate) !== tailoringMoneyCents(value.adjustments.fourFilleUnitPrice) || settingsVersion !== value.adjustments.settingsVersion) throw fail('costSettingsChanged');
   const quote = quoteTailoringAdjustments(value.items, rate, value.adjustments.discount);
   if (tailoringMoneyCents(value.paidAmount) > tailoringMoneyCents(quote.totalPrice)) throw Object.assign(fail('invalidOrder', 400), { fields: { paidAmount: 'paidExceedsPrice' } });
   const items = quote.items.map(item => { const { fourFille: _fourFille, discount: _discount, ...stored } = item; return stored; });
-  return { ...value, totalPrice: quote.totalPrice, items, adjustments: { ...quote.adjustments, settingsVersion } };
+  const additionalCost = fourFilleCostsTotal(items, unitCost);
+  const knownExpenses = value.expenseAmount !== undefined || additionalCost > 0;
+  const baseExpenseAmount = knownExpenses ? value.expenseAmount ?? 0 : undefined;
+  const expenseAmount = knownExpenses ? expensesWithFourFille(baseExpenseAmount, items, unitCost) : undefined;
+  if (additionalCost === null || knownExpenses && expenseAmount === null) throw Object.assign(fail('invalidOrder', 400), { fields: { expenseAmount: 'costsTooLarge' } });
+  return { ...value, totalPrice: quote.totalPrice, items, ...(knownExpenses ? { expenseAmount } : {}), adjustments: { ...quote.adjustments, settingsVersion, fourFilleUnitCost: unitCost, ...(knownExpenses ? { baseExpenseAmount } : {}) } };
 }

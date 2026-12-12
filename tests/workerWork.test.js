@@ -203,7 +203,7 @@ test("legacy trouser work retains completion permissions", async t => {
 });
 
 test("ordinary work uses whole pieces while sfifa requires its meter and number details", () => {
-  assert.deepEqual(WORK_TRACKING_CATEGORIES, ["machine", "sfifa", "finishing", "brim", "trousers", "shirts", "mesbanto"]);
+  assert.deepEqual(WORK_TRACKING_CATEGORIES, ["machine", "sfifa", "finishing", "brim", "trousers", "shirts", "mesbanto", "aqad"]);
   assert.equal(parseWorkQuantity(" 030 "), 30); assert.equal(parseWorkQuantity(1000000), 1000000);
   for (const value of [undefined, null, "", " ", 0, -1, 1.5, "1.5", "1,5", "1e2", "-2", NaN, Infinity, true, {}, [], 1000001]) assert.equal(parseWorkQuantity(value), null);
   assert.throws(() => validateWorkerWork(input({ productName: "" })), error => error.fields.productName === "required");

@@ -1,3 +1,4 @@
+import { parseCompletionWage } from './workerCompletionPricing.js';
 import { tailoringMoneyCents } from "./tailoring.js";
 import { workQuantityUnits, workerWageCents } from "./workerWork.js";
 import { workerHasPieceWages, workerMaterialRows, workerPieceWageCents, validateWorkerPieceCompletion } from './workerMaterials.js';
@@ -12,19 +13,48 @@ export function workerPayrollDay(value = new Date()) {
 }
 export const workerPayrollMonth = value => workerPayrollDay(value)?.slice(0, 7) || null;
 
-export function workerCompletionEarning(work, quantity, date = new Date(), selection) {
+export function workerCompletionEarning(work, quantity, date = new Date(), selection, rawOverride) {
+  const completionWage = parseCompletionWage(rawOverride);
   if (workerHasPieceWages(work)) {
     const lineIds = new Set(validateWorkerPieceCompletion(work, quantity, selection));
-    const cents = workerPieceWageCents(workerMaterialRows(work).filter(row => lineIds.has(row.lineId)));
-    if (cents === null) throw new Error('invalidWage');
-    return { earningAmount: cents / 100, earningMonth: workerPayrollMonth(date) };
+    if (completionWage === undefined) {
+      const cents = workerPieceWageCents(workerMaterialRows(work).filter(row => lineIds.has(row.lineId)));
+      if (cents === null) throw new Error('invalidWage');
+      return { earningAmount: cents / 100, earningMonth: workerPayrollMonth(date) };
+    }
   }
-  if (work.unitWage === undefined) return {};
-  const scale = work.category === "sfifa" ? 1000 : 1;
-  const after = (workQuantityUnits(work.completedQuantity, work.category) + workQuantityUnits(quantity, work.category)) / scale;
-  const beforeCents = workerWageCents(work.unitWage, work.completedQuantity, work.category), afterCents = workerWageCents(work.unitWage, after, work.category);
-  if (beforeCents === null || afterCents === null) throw new Error("invalidWage");
-  return { earningAmount: (afterCents - beforeCents) / 100, earningMonth: workerPayrollMonth(date) };
+  if (completionWage === undefined && work.unitWage === undefined) return {};
+  const scale = work.category === 'sfifa' ? 1000 : 1, events = work.completions || [];
+  // Round cumulatively within each agreed price. A changed price must not alter
+  // past earnings or the rounding of subsequent work at the original price.
+  const priorUnits = completionWage === undefined
+    ? workQuantityUnits(work.completedQuantity, work.category) - events.filter(event => event.completionWage !== undefined).reduce((sum, event) => sum + workQuantityUnits(event.quantity, work.category), 0)
+    : events.filter(event => event.completionWage === completionWage).reduce((sum, event) => sum + workQuantityUnits(event.quantity, work.category), 0);
+  const before = priorUnits / scale, after = (priorUnits + workQuantityUnits(quantity, work.category)) / scale;
+  const rate = work.aqad && completionWage !== undefined ? { rateQuantity: work.aqad.rateQuantity, rateAmount: completionWage } : work.aqad;
+  const wage = completionWage ?? work.unitWage;
+  const beforeCents = workerWageCents(wage, before, work.category, rate), afterCents = workerWageCents(wage, after, work.category, rate);
+  if (beforeCents === null || afterCents === null || priorUnits < 0) {
+    if (completionWage !== undefined) throw Object.assign(new Error('invalidWork'), { fields: { completionWage: 'invalidCompletionWage' } });
+    throw new Error('invalidWage');
+  }
+  return { earningAmount: (afterCents - beforeCents) / 100, earningMonth: workerPayrollMonth(date), ...(completionWage !== undefined ? { completionWage } : {}) };
+}
+
+export function workerExpectedWageCents(work) {
+  const changed = (work.completions || []).filter(event => event.completionWage !== undefined);
+  const earned = changed.reduce((sum, event) => sum + tailoringMoneyCents(event.earningAmount), 0);
+  if (workerHasPieceWages(work)) {
+    const ids = new Set(changed.flatMap(event => event.lineIds || []));
+    const base = workerPieceWageCents(workerMaterialRows(work).filter(row => !ids.has(row.lineId)));
+    return base === null ? null : base + earned;
+  }
+  const scale = work.category === 'sfifa' ? 1000 : 1;
+  const originalUnits = workQuantityUnits(work.quantity, work.category) - changed.reduce((sum, event) => sum + workQuantityUnits(event.quantity, work.category), 0);
+  if (!originalUnits) return earned;
+  if (work.unitWage === undefined) return null;
+  const base = workerWageCents(work.unitWage, originalUnits / scale, work.category, work.aqad);
+  return base === null ? null : base + earned;
 }
 
 export function validateWorkerPayment(input, today = workerPayrollDay()) {
@@ -47,7 +77,7 @@ export function buildWorkerPayroll(works, payments) {
   for (const work of works) {
     for (const event of work.completions || []) {
       const known = event.earningAmount !== undefined;
-      entries.push({ id: `${work._id}:${event.requestId}`, kind: known ? "earning" : "unpriced", workId: String(work._id), category: work.category, workType: work.workType || "shop", productName: work.productName, ...(work.sfifa ? { sfifa: work.sfifa } : {}), ...(event.lineIds?.length ? { pieceWages: true, lineIds: event.lineIds } : {}), barcode: (work.tailoring || work.archivedTailoring)?.barcode || "", quantity: event.quantity, unitWage: work.unitWage, amount: known ? event.earningAmount : null, month: event.earningMonth || workerPayrollMonth(event.date), date: event.date, deletedWork: Boolean(work.deletedAt) });
+      entries.push({ id: `${work._id}:${event.requestId}`, kind: known ? "earning" : "unpriced", workId: String(work._id), category: work.category, workType: work.workType || "shop", productName: work.productName, ...(work.aqad ? { aqadRate: { rateQuantity: work.aqad.rateQuantity, rateAmount: event.completionWage ?? work.aqad.rateAmount } } : {}), ...(work.sfifa ? { sfifa: work.sfifa } : {}), ...(event.lineIds?.length && event.completionWage === undefined ? { pieceWages: true, lineIds: event.lineIds } : {}), barcode: (work.tailoring || work.archivedTailoring)?.barcode || "", quantity: event.quantity, unitWage: event.completionWage ?? work.unitWage, ...(event.completionWage !== undefined ? { completionWage: event.completionWage } : {}), amount: known ? event.earningAmount : null, month: event.earningMonth || workerPayrollMonth(event.date), date: event.date, deletedWork: Boolean(work.deletedAt) });
     }
   }
   for (const payment of payments) entries.push({ id: String(payment._id), kind: "payment", paymentType: payment.type, amount: payment.amount, month: payment.month, paidOn: payment.paidOn, date: payment.createdAt, note: payment.note || "", createdByName: payment.createdByName || "" });

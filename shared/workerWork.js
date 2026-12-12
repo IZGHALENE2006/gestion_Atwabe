@@ -1,3 +1,5 @@
+import { parseCompletionWage } from './workerCompletionPricing.js';
+import { validateAqadWork, validateAqadColors, validateAqadCompletion, aqadWageCents } from './workerAqad.js';
 import { parseShopTrouserLength } from './workerShopTrousers.js';
 import { isShopDjellabaBatch, validateShopDjellabaBatch } from './workerShopDjellaba.js';
 import { trouserMeterUnits, validateTrouserColorCompletion } from './workerShopTrousers.js';
@@ -38,7 +40,8 @@ export function workQuantityUnits(raw, category) {
 }
 
 // Cumulative rounding keeps split metre completions equal to one full completion.
-export function workerWageCents(unitWage, quantity, category) {
+export function workerWageCents(unitWage, quantity, category, aqad) {
+  if (category === 'aqad' && aqad) return aqadWageCents(aqad, quantity);
   const cents = tailoringMoneyCents(unitWage), units = workQuantityUnits(quantity, category);
   if (cents === null || units === null) return null;
   const scale = category === "sfifa" ? 1000n : 1n;
@@ -63,6 +66,11 @@ export function workerWorkCompleted(work) {
 export const nextWorkSequence = work => (work.completions?.length || 0) + (work.additions?.length || 0) + (work.edits?.length || 0) + 1;
 
 export function validateWorkerIncrease(input, work, { checkLimits = true } = {}) {
+  if (work.aqad) {
+    const aqadColors = validateAqadColors(input?.aqadColors, 'aqadColors'), quantity = aqadColors.reduce((sum, row) => sum + row.quantity, 0);
+    if (checkLimits && (work.quantity + quantity > WORK_QUANTITY_LIMIT || aqadWageCents(work.aqad, work.quantity + quantity) === null)) throw Object.assign(new Error('invalidWork'), { fields: { aqadColors: 'increaseLimit' } });
+    return { quantity, aqadColors };
+  }
   if (work.shopFlow) throw Object.assign(new Error('invalidWork'), { fields: { quantity: 'shopFlowFixedQuantity' } });
   if (isShopDjellabaBatch(work)) {
     const inputBatch = input?.shopDjellaba;
@@ -102,7 +110,11 @@ export function applyWorkerIncrease(work, input, requestId, createdBy, date = ne
   if (!work.additions) work.additions = [];
   const sequence = nextWorkSequence(work);
   work.quantity = (workQuantityUnits(work.quantity, work.category) + added) / scale;
-  work.additions.push({ requestId, quantity: input.quantity, before, after: (workQuantityUnits(before, work.category) + added) / scale, sequence, date, createdBy, ...(input.lineIds ? { lineIds: input.lineIds } : {}), ...(input.shopTrouser ? { shopTrouserColorIds: input.shopTrouser.colorIds } : {}) });
+  if (work.aqad && input.aqadColors) for (const row of input.aqadColors) {
+    const old = work.aqad.colors.find(color => String(color.colorId) === String(row.colorId));
+    if (old) old.quantity += row.quantity; else work.aqad.colors.push(row);
+  }
+  work.additions.push({ ...(input.aqadColors ? { aqadColors: input.aqadColors } : {}), requestId, quantity: input.quantity, before, after: (workQuantityUnits(before, work.category) + added) / scale, sequence, date, createdBy, ...(input.lineIds ? { lineIds: input.lineIds } : {}), ...(input.shopTrouser ? { shopTrouserColorIds: input.shopTrouser.colorIds } : {}) });
 }
 
 export function workerWorkTotals(works, category) {
@@ -144,6 +156,12 @@ export function validateWorkerWork(input, { allowLegacyTrouserClient = false } =
     if (cents === null || workerWageCents(input.unitWage, result.quantity, result.category) === null) throw Object.assign(new Error("invalidWork"), { fields: { unitWage: "invalidWage" } });
     return { ...result, unitWage: cents / 100 };
   };
+  if (input?.aqad !== undefined) {
+    if (input.category !== 'aqad' || input.workType !== 'shop') throw Object.assign(new Error('invalidWork'), { fields: { aqad: 'invalidAqadSection' } });
+    const aqad = validateAqadWork(input.aqad), quantity = aqad.colors.reduce((sum, row) => sum + row.quantity, 0), total = aqadWageCents(aqad, quantity);
+    if (total === null) throw Object.assign(new Error('invalidWork'), { fields: { 'aqad.rateAmount': 'invalidAqadRateAmount' } });
+    return { category: 'aqad', workType: 'shop', productName: 'Aqad', quantity, unitWage: aqadWageCents(aqad, 1) / 100, aqad };
+  }
   const type = input?.workType === undefined ? {} : { workType: input.workType };
   if (input?.shopOriginId !== undefined || input?.workType === 'shop' && ['finishing', 'mesbanto'].includes(input.category) && input.garmentType !== undefined) {
     const selection = validateShopFlowSelection(input), cents = tailoringMoneyCents(input.unitWage);
@@ -213,5 +231,6 @@ export function validateWorkerCompletion(input, remaining, category, work) {
   if (quantity === null) fields.quantity = category === "sfifa" ? "invalidMeters" : "invalidQuantity";
   else if (remaining !== undefined && workQuantityUnits(quantity, category) > workQuantityUnits(remaining, category)) fields.quantity = category === "sfifa" ? "exceedsRemainingMeters" : "exceedsRemaining";
   if (Object.keys(fields).length) throw Object.assign(new Error("invalidWork"), { fields });
-  return { quantity, ...(work && hasShopTrouserColors(work) ? { colorIds: validateTrouserColorCompletion(work, quantity, input?.colorIds) } : {}), ...(work && workerHasPieceSelection(work) ? { lineIds: validateWorkerPieceCompletion(work, quantity, input?.lineIds) } : {}) };
+  const completionWage = parseCompletionWage(input?.completionWage);
+  return { quantity, ...(completionWage !== undefined ? { completionWage } : {}), ...(work?.aqad ? { aqadColors: validateAqadCompletion(work, input?.aqadColors, quantity) } : {}), ...(work && hasShopTrouserColors(work) ? { colorIds: validateTrouserColorCompletion(work, quantity, input?.colorIds) } : {}), ...(work && workerHasPieceSelection(work) ? { lineIds: validateWorkerPieceCompletion(work, quantity, input?.lineIds) } : {}) };
 }

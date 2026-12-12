@@ -1,3 +1,4 @@
+import { fourFilleItemCostCents } from './tailoringFourFilleCosts.js';
 import { tailoringMoneyCents, tailoringOrderItems } from './tailoring.js';
 
 export function tailoringDeliveredLineIds(order) {
@@ -24,7 +25,11 @@ export function tailoringPieceAmounts(order) {
   const revenues = allocate(tailoringMoneyCents(order.totalPrice), prices);
   const costs = items.map(item => tailoringMoneyCents(item.costs?.totalAmount));
   const expense = tailoringMoneyCents(order.expenseAmount);
-  const expenses = allocate(expense, costs.every(value => value !== null) && costs.reduce((a, b) => a + b, 0) === expense ? costs : prices);
+  const extras = items.map(item => fourFilleItemCostCents(item, order.adjustments?.fourFilleUnitCost ?? 0));
+  const extraTotal = extras.reduce((sum, value) => sum + value, 0);
+  const baseExpense = expense === null || extras.some(value => value === null) || expense < extraTotal ? null : expense - extraTotal;
+  const allocated = allocate(baseExpense, costs.every(value => value !== null) && costs.reduce((a, b) => a + b, 0) === baseExpense ? costs : prices);
+  const expenses = allocated.map((value, index) => value === null ? null : value + extras[index]);
   return items.map((item, i) => ({ lineId: item.lineId, revenueAmount: revenues[i] === null ? null : revenues[i] / 100, expenseAmount: expenses[i] === null ? null : expenses[i] / 100 }));
 }
 export function tailoringSelectionFinancials(order, lineIds) {

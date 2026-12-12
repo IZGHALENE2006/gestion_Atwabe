@@ -57,7 +57,7 @@ async function request({ body, actor = admin, suffix = "", method = body === und
 const createWorker = async (body = input(), actor) => { const response = await request({ body, ...(actor ? { actor } : {}) }); assert.equal(response.status, 201); return response.json(); };
 
 test("all six sections accept a worker name and phone and discard unrelated fields", () => {
-  assert.deepEqual(WORKER_CATEGORIES, ["machine", "sfifa", "finishing", "brim", "trousers", "shirts", "mesbanto"]);
+  assert.deepEqual(WORKER_CATEGORIES, ["machine", "sfifa", "finishing", "brim", "trousers", "shirts", "mesbanto", "aqad"]);
   for (const category of WORKER_CATEGORIES) assert.deepEqual(validateTailoringWorker(input({ name: "  أمينة  ", phone: " 0612345678 ", category, wage: 100 })), { name: "أمينة", phone: "0612345678", categories: [category] });
 });
 

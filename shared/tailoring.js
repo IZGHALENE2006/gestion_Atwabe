@@ -7,8 +7,7 @@ import { normalizeTailoringBarcode, tailoringOrderBarcode } from "./tailoringBar
 export const TAILORING_SOURCES = ["shop", "client"];
 export const SFIFA_WIDTHS = ["thin", "thick"];
 export const SFIFA_STYLES = ["fabric", "twoTone", "gradient"];
-// twoTone remains valid for saved orders and double-color inventory links.
-export const SFIFA_STYLE_OPTIONS = ["fabric", "gradient"];
+export const SFIFA_STYLE_OPTIONS = ["fabric", "twoTone", "gradient"];
 export const MAX_TAILORING_ITEMS = 50;
 export const TAILORING_GARMENT_TYPES = ["djellaba", "trousers", "shirts", "jabador", "malakiya"];
 export const TAILORING_SFIFA_GARMENT_TYPES = ["djellaba", "jabador", "malakiya"];

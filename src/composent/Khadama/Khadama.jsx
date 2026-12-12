@@ -4,7 +4,7 @@ import { useSelector } from "react-redux";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { GiTrousers } from "react-icons/gi";
-import { IoAddOutline, IoArrowBackOutline, IoArrowForwardOutline, IoCallOutline, IoCheckmarkDoneOutline, IoColorPaletteOutline, IoConstructOutline, IoCreateOutline, IoLinkOutline, IoPersonOutline, IoSearchOutline, IoShirtOutline, IoSettingsOutline, IoWaterOutline, IoTrashOutline } from "react-icons/io5";
+import { IoAddOutline, IoArrowBackOutline, IoArrowForwardOutline, IoCallOutline, IoCheckmarkDoneOutline, IoColorPaletteOutline, IoConstructOutline, IoCreateOutline, IoFlowerOutline, IoLinkOutline, IoPersonOutline, IoSearchOutline, IoShirtOutline, IoSettingsOutline, IoWaterOutline, IoTrashOutline } from "react-icons/io5";
 import { WORKER_CATEGORIES, filterTailoringWorkers, workerCategories } from "../../../shared/workers.js";
 import { WORK_TRACKING_CATEGORIES } from "../../../shared/workerWork.js";
 import { loadTailoringWorkers } from "./workersApi.js";
@@ -12,8 +12,8 @@ import WorkerForm from "./WorkerForm.jsx";
 import WorkerDeleteDialog from "./WorkerDeleteDialog.jsx";
 import "./workerWork.css";
 
-const icons = { machine: IoSettingsOutline, sfifa: IoColorPaletteOutline, finishing: IoCheckmarkDoneOutline, brim: IoLinkOutline, trousers: GiTrousers, shirts: IoShirtOutline, mesbanto: IoWaterOutline };
-const tones = { machine: "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300", sfifa: "bg-violet-50 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300", finishing: "bg-primary-50 text-primary-700 dark:bg-primary-950/40 dark:text-primary-300", brim: "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300", trousers: "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300", shirts: "bg-cyan-50 text-cyan-700 dark:bg-cyan-950/40 dark:text-cyan-300", mesbanto: "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300" };
+const icons = { machine: IoSettingsOutline, sfifa: IoColorPaletteOutline, finishing: IoCheckmarkDoneOutline, brim: IoLinkOutline, trousers: GiTrousers, shirts: IoShirtOutline, mesbanto: IoWaterOutline, aqad: IoFlowerOutline };
+const tones = { machine: "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300", sfifa: "bg-violet-50 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300", finishing: "bg-primary-50 text-primary-700 dark:bg-primary-950/40 dark:text-primary-300", brim: "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300", trousers: "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300", shirts: "bg-cyan-50 text-cyan-700 dark:bg-cyan-950/40 dark:text-cyan-300", mesbanto: "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300", aqad: "bg-orange-50 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300" };
 
 export default function Khadama() {
   const { category } = useParams();

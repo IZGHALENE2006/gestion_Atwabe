@@ -26,7 +26,7 @@ export const saveTailoringOrder = async (input, selection, removeImage, token, o
 export const loadTailoringTracking = async (token, signal) => (await axios.get(api + "/work-status", { headers: headers(token), signal })).data;
 
 export const loadDjellabaCostSettings = async (token, signal, garmentType = "djellaba", pricingVersion = 3) => (await axios.get(api + "/cost-settings", { headers: headers(token), signal, params: { ...(garmentType !== "djellaba" ? { garment: garmentType } : {}), ...(garmentType !== "trousers" ? { pricingVersion } : {}) } })).data;
-export const saveDjellabaCostSettings = async (rates, version, token, garmentType = "djellaba", fourFillePrice) => (await axios.put(api + "/cost-settings", { rates, version, ...(fourFillePrice === undefined ? {} : { fourFillePrice }) }, { headers: headers(token), params: { ...(garmentType !== "djellaba" ? { garment: garmentType } : {}), ...(garmentType !== "trousers" ? { pricingVersion: 3 } : {}) } })).data;
+export const saveDjellabaCostSettings = async (rates, version, token, garmentType = "djellaba", fourFillePrice, fourFilleCostPrice) => (await axios.put(api + "/cost-settings", { rates, version, ...(fourFillePrice === undefined ? {} : { fourFillePrice }), ...(fourFilleCostPrice === undefined ? {} : { fourFilleCostPrice }) }, { headers: headers(token), params: { ...(garmentType !== "djellaba" ? { garment: garmentType } : {}), ...(garmentType !== "trousers" ? { pricingVersion: 3 } : {}) } })).data;
 
 export const loadTailoringSfifaOptions = async (token, signal) => (await axios.get(api + "/sfifa-options", { headers: headers(token), signal })).data;
 

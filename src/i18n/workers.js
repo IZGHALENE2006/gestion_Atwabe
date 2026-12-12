@@ -1,3 +1,5 @@
+import { completionPricingArabic, completionPricingFrench } from './workerCompletionPricing.js';
+import { workerAqadArabic, workerAqadFrench, workerAqadErrorsArabic, workerAqadErrorsFrench } from './workerAqad.js';
 import { workerTransferFrench, workerTransferArabic } from './workerTransfer.js';
 import { workEditingFrench, workEditingArabic } from './workerWorkEditing.js';
 import { workerSfifaErrorsArabic, workerSfifaErrorsFrench } from './workerSfifaUsage.js';
@@ -103,6 +105,7 @@ export const workersFrench = {
   }
 },
   work: {
+    aqad: workerAqadFrench, completionPricing: completionPricingFrench,
     editing: workEditingFrench,
     cancelWork: "Annuler le travail",
     confirmCancelWork: "Annuler et restituer le stock",
@@ -237,7 +240,7 @@ export const workersFrench = {
     empty: "Aucun travail dans cette section pour cet artisan.",
     emptyHint: "Ajoutez le nom du produit et la quantité confiée.",
     reload: "Actualiser les travaux",
-    errors: { ...workerSfifaErrorsFrench,
+    errors: { invalidCompletionWage: completionPricingFrench.invalid, ...workerAqadErrorsFrench, ...workerSfifaErrorsFrench,
     ...{"chooseShopWork":"Choisissez un travail du magasin terminé à la machine.","invalidShopSection":"Cette section ne peut pas recevoir ce travail du magasin.","shopWorkNotFound":"Le travail de la machine n’est plus disponible. Actualisez la liste.","shopMachinePending":"Ce travail n’est pas encore terminé à la machine.","shopFinishingRequired":"Confiez d’abord le travail à la finition et terminez cette étape.","shopFinishingPending":"Ce travail n’est pas encore terminé à la finition.","shopAlreadyAssigned":"Ce travail est déjà confié dans cette section.","shopHasLaterStage":"Le travail a atteint une étape suivante. Retirez d’abord cette affectation.","shopFlowFixedQuantity":"La quantité provient du travail de la machine et ne peut pas être augmentée ici."},
       invalidShopTrouser: "Vérifiez le type, le tissu et la taille du pantalon.",
       chooseDjellabaColors: "Sélectionnez les couleurs des pièces, sans répéter une couleur déjà attribuée.",
@@ -287,7 +290,7 @@ export const workersFrench = {
       invalidQuantity: "Saisissez un nombre entier entre 1 et 1 000 000.",
       exceedsRemaining: "La quantité réalisée ne peut pas dépasser la quantité restante.",
       invalidWork: "Vérifiez les champs indiqués avant l’enregistrement.",
-      invalidWorkCategory: "Choisissez une section : machine, sfifa, finition, brim, pantalons, chemises ou blanchisserie.",
+      invalidWorkCategory: "Choisissez une section : machine, sfifa, finition, brim, pantalons, chemises, blanchisserie ou aâkad.",
       invalidTrouserType: "Choisissez un pantalon ordinaire ou qandrissi.",
       invalidClientName: "Saisissez un nom de client valide de 160 caractères maximum.",
       invalidWidth: "Choisissez une sfifa fine ou large.",
@@ -313,8 +316,8 @@ export const workersFrench = {
   title: "Artisans",
   subtitle: "Choisissez une section pour consulter et ajouter ses artisans.",
   categorySubtitle: "Les artisans de cette section et leurs coordonnées.",
-  categories: { machine: "Machine", sfifa: "Sfifa", finishing: "Finition", brim: "Brim", trousers: "Pantalons", shirts: "Chemises", mesbanto: "Blanchisserie" },
-  descriptions: { machine: "Artisans de la couture à la machine.", sfifa: "Artisans de la sfifa.", finishing: "Artisans de la finition.", brim: "Artisans du brim.", trousers: "Artisans des pantalons pour la vente et les clients.", shirts: "Artisans des chemises pour la vente et les commandes des clients.", mesbanto: "Lavage des vêtements du magasin et des commandes de djellabas, jabadors, malakiyas et chemises." },
+  categories: { machine: "Machine", sfifa: "Sfifa", finishing: "Finition", brim: "Brim", trousers: "Pantalons", shirts: "Chemises", mesbanto: "Blanchisserie", aqad: "Aâkad" },
+  descriptions: { machine: "Artisans de la couture à la machine.", sfifa: "Artisans de la sfifa.", finishing: "Artisans de la finition.", brim: "Artisans du brim.", trousers: "Artisans des pantalons pour la vente et les clients.", shirts: "Artisans des chemises pour la vente et les commandes des clients.", mesbanto: "Lavage des vêtements du magasin et des commandes de djellabas, jabadors, malakiyas et chemises.", aqad: "Artisans des boutons traditionnels (aâkad)." },
   back: "Toutes les sections",
   open: "Ouvrir la section",
   count: "Artisans enregistrés",
@@ -338,7 +341,7 @@ export const workersFrench = {
     required: "Ce champ est obligatoire.",
     invalidText: "Saisissez un texte valide (160 caractères maximum pour le nom et 40 pour le téléphone).",
     invalidPhone: "Saisissez un téléphone valide de 6 à 20 chiffres.",
-    invalidCategory: "Choisissez au moins une section : machine, sfifa, finition, brim, pantalons, chemises ou blanchisserie.",
+    invalidCategory: "Choisissez au moins une section : machine, sfifa, finition, brim, pantalons, chemises, blanchisserie ou aâkad.",
     invalidWorker: "Vérifiez les champs indiqués avant l’enregistrement.",
     invalidRequest: "Rechargez le formulaire avant de réessayer.",
     requestConflict: "Cet ajout a déjà été enregistré avec d’autres informations. Rechargez la liste.",
@@ -452,6 +455,7 @@ export const workersArabic = {
   }
 },
   work: {
+    aqad: workerAqadArabic, completionPricing: completionPricingArabic,
     cancelWork: "إلغاء العمل",
     editing: workEditingArabic,
     confirmCancelWork: "تأكيد الإلغاء وإرجاع المخزون",
@@ -586,7 +590,7 @@ export const workersArabic = {
     empty: "لا توجد أعمال مسجّلة لهذا العامل في هذا القسم.",
     emptyHint: "أضف اسم المنتج والكمية التي سلّمتها للعامل.",
     reload: "تحديث الأعمال",
-    errors: { ...workerSfifaErrorsArabic,
+    errors: { invalidCompletionWage: completionPricingArabic.invalid, ...workerAqadErrorsArabic, ...workerSfifaErrorsArabic,
     ...{"chooseShopWork":"اختر عملًا من أعمال المحل المنجزة في الآلة.","invalidShopSection":"هذا القسم لا يقبل إسناد عمل المحل المختار.","shopWorkNotFound":"لم يعد عمل الآلة متاحًا. حدّث القائمة.","shopMachinePending":"العمل لم يُنجز بعد في الآلة.","shopFinishingRequired":"يجب إسناد العمل إلى التصفية وإنجازه أولًا.","shopFinishingPending":"العمل لم يُنجز بعد في التصفية.","shopAlreadyAssigned":"هذا العمل مسند بالفعل في هذا القسم.","shopHasLaterStage":"انتقل العمل إلى مرحلة لاحقة. احذف إسناد المرحلة اللاحقة أولًا.","shopFlowFixedQuantity":"تُؤخذ الكمية من عمل الآلة ولا يمكن زيادتها في هذه المرحلة."},
       invalidShopTrouser: "تحقق من نوع السروال والثوب والمقاس.",
       chooseDjellabaColors: "حدد ألوان القطع دون تكرار لون سبق إضافته إلى العمل.",
@@ -636,7 +640,7 @@ export const workersArabic = {
       invalidQuantity: "أدخل عددًا صحيحًا بين 1 و1 000 000.",
       exceedsRemaining: "لا يمكن أن تتجاوز الكمية المنجزة الكمية المتبقية.",
       invalidWork: "راجع الحقول المشار إليها قبل الحفظ.",
-      invalidWorkCategory: "اختر قسمًا من الآلة والسفيفة والتصفية والبريم والسراويل والأقمصة والمصبنة.",
+      invalidWorkCategory: "اختر قسمًا من الآلة والسفيفة والتصفية والبريم والسراويل والأقمصة والمصبنة والعقاد.",
       invalidTrouserType: "اختر نوع السروال: عادي أو قندريسي.",
       invalidClientName: "أدخل اسم زبون صالحًا لا يتجاوز 160 حرفًا.",
       invalidWidth: "اختر سفيفة رقيقة أو عريضة.",
@@ -662,8 +666,8 @@ export const workersArabic = {
   title: "العمّال",
   subtitle: "اختر قسمًا لعرض عمّاله وإضافة عامل جديد.",
   categorySubtitle: "عمّال هذا القسم ومعلومات التواصل معهم.",
-  categories: { machine: "الآلة", sfifa: "السفيفة", finishing: "التصفية", brim: "البريم", trousers: "السراويل", shirts: "الأقمصة", mesbanto: "المصبنة" },
-  descriptions: { machine: "عمّال الخياطة بالآلة.", sfifa: "عمّال السفيفة.", finishing: "عمّال التصفية.", brim: "عمّال البريم.", trousers: "عمّال سراويل البيع وسراويل الزبائن.", shirts: "عمّال أقمصة البيع وطلبات أقمصة الزبائن.", mesbanto: "غسل ملابس المحل وطلبات الجلابيب والجبادور والملكية والأقمصة." },
+  categories: { machine: "الآلة", sfifa: "السفيفة", finishing: "التصفية", brim: "البريم", trousers: "السراويل", shirts: "الأقمصة", mesbanto: "المصبنة", aqad: "العقاد" },
+  descriptions: { machine: "عمّال الخياطة بالآلة.", sfifa: "عمّال السفيفة.", finishing: "عمّال التصفية.", brim: "عمّال البريم.", trousers: "عمّال سراويل البيع وسراويل الزبائن.", shirts: "عمّال أقمصة البيع وطلبات أقمصة الزبائن.", mesbanto: "غسل ملابس المحل وطلبات الجلابيب والجبادور والملكية والأقمصة.", aqad: "عمّال صناعة العقاد." },
   back: "جميع الأقسام",
   open: "فتح القسم",
   count: "العمّال المسجّلون",
@@ -687,7 +691,7 @@ export const workersArabic = {
     required: "هذا الحقل مطلوب.",
     invalidText: "أدخل نصًا صحيحًا (160 حرفًا كحد أقصى للاسم، و40 لرقم الهاتف).",
     invalidPhone: "أدخل رقم هاتف صحيحًا يتكون من 6 إلى 20 رقمًا.",
-    invalidCategory: "اختر قسمًا واحدًا على الأقل من الآلة والسفيفة والتصفية والبريم والسراويل والأقمصة والمصبنة.",
+    invalidCategory: "اختر قسمًا واحدًا على الأقل من الآلة والسفيفة والتصفية والبريم والسراويل والأقمصة والمصبنة والعقاد.",
     invalidWorker: "راجع الحقول المشار إليها قبل الحفظ.",
     invalidRequest: "أعد تحميل النموذج قبل المحاولة.",
     requestConflict: "تم تسجيل هذه الإضافة سابقًا بمعلومات مختلفة. أعد تحميل القائمة.",

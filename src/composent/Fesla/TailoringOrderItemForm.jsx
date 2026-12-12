@@ -15,7 +15,7 @@ function Field({ index, name, label, error, children }) {
   const { t } = useTranslation();
   return <div className="min-w-0"><label htmlFor={fieldId(index, name)} className="mb-2 block text-sm font-semibold">{label}</label>{children}{error && <p id={fieldId(index, name) + "-error"} className="mt-2 text-xs text-rose-600 dark:text-rose-400">{t("fesla.errors." + error)}</p>}</div>;
 }
-export default function TailoringOrderItemForm({ basePrice, canDiscount, fourFilleUnitPrice = 0, showProfit = true, deductFabricStock = false, pricingVersion = 1, automaticSalePricing = false, costPreview, garmentType, item, index, savedItem, order, token, inventory, reloadFabrics, errors, onChange, onRemove, onCameraBusy, disabled, canRemove }) {
+export default function TailoringOrderItemForm({ basePrice, canDiscount, fourFilleUnitPrice = 0, fourFilleUnitCost = 0, showProfit = true, deductFabricStock = false, pricingVersion = 1, automaticSalePricing = false, costPreview, garmentType, item, index, savedItem, order, token, inventory, reloadFabrics, errors, onChange, onRemove, onCameraBusy, disabled, canRemove }) {
   const { t, i18n } = useTranslation();
   const withSfifa = tailoringUsesSfifa({ garmentType });
   const trousers = garmentType === "trousers";
@@ -62,10 +62,11 @@ export default function TailoringOrderItemForm({ basePrice, canDiscount, fourFil
       {withSfifa && <fieldset disabled={saving} className="grid min-w-0 gap-4 rounded-xl border border-slate-200 p-4 sm:grid-cols-2 dark:border-slate-700">
         <legend className="px-2 text-sm font-bold">{t("fesla.sfifa")}</legend>
         <Field index={index} name="sfifa.width" label={t("fesla.sfifaWidth")} error={fields["sfifa.width"]}><select {...props("sfifa.width")} value={item.sfifa.width} onChange={(event) => trim({ width: event.target.value, ...(item.sfifa.worker ? { worker: { workerId: "", workId: "", stockId: "", meters: item.sfifa.worker.meters } } : {}), ...(item.sfifa.stock ? { stock: { stockId: "", variantId: "", meters: item.sfifa.stock.meters } } : {}) })}>{SFIFA_WIDTHS.map((width) => <option key={width} value={width}>{t(`fesla.widths.${width}`)}</option>)}</select></Field>
-        <Field index={index} name="sfifa.style" label={t("fesla.sfifaStyle")} error={fields["sfifa.style"]}><select {...props("sfifa.style")} disabled={Boolean(item.sfifa.stock)} value={item.sfifa.style === "twoTone" ? "gradient" : item.sfifa.style} onChange={(event) => trim({ style: event.target.value, color1: "", color2: "" })}>{SFIFA_STYLE_OPTIONS.map((style) => <option key={style} value={style}>{t(`fesla.styles.${style}`)}</option>)}</select></Field>
+        <Field index={index} name="sfifa.style" label={t("fesla.sfifaStyle")} error={fields["sfifa.style"]}><select {...props("sfifa.style")} disabled={Boolean(item.sfifa.stock)} value={item.sfifa.style} onChange={(event) => trim({ style: event.target.value, color1: "", color2: "" })}>{SFIFA_STYLE_OPTIONS.map((style) => <option key={style} value={style}>{t(`fesla.styles.${style}`)}</option>)}</select></Field>
+        {item.sfifa.style === "twoTone" && ["color1", "color2"].map(color => <Field key={color} index={index} name={`sfifa.${color}`} label={`${t(`fesla.${color}`)} (${t("fabrics.optional")})`} error={fields[`sfifa.${color}`]}><input {...props(`sfifa.${color}`)} type="text" dir="auto" value={item.sfifa[color] ?? ""} maxLength={120} onChange={event => trim({ [color]: event.target.value })} /></Field>)}
         <TailoringSfifaPicker token={token} index={index} sfifa={item.sfifa} savedStock={order?.sfifaStock?.rows.find(row => row.lineId === item.lineId)} fields={fields} disabled={saving} onChange={sfifa => patch({ sfifa })} />
       </fieldset>}
-    {withSfifa && <DjellabaCostBreakdown showProfit={showProfit} pricingVersion={pricingVersion} garmentType={garmentType} costs={costPreview} meters={item.fabricMeters} />}
+    {withSfifa && <DjellabaCostBreakdown fourFille={item.fourFille === true} fourFilleUnitCost={fourFilleUnitCost} fourFilleUnitPrice={fourFilleUnitPrice} showProfit={showProfit} pricingVersion={pricingVersion} garmentType={garmentType} costs={costPreview} meters={item.fabricMeters} />}
     {trousers && <TrouserFabricCost cost={costPreview} meters={item.fabricMeters} />}
     {fields.photo && <p role="alert" className="text-sm text-rose-600">{t("fesla.errors." + fields.photo)}</p>}
   </section>;

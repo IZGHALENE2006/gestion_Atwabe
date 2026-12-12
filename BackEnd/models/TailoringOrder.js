@@ -1,4 +1,5 @@
 import { tailoringItemPricingSchema, tailoringAdjustmentsSchema } from "./tailoringPricingSchema.js";
+import { expensesWithFourFille, fourFilleCostsTotal } from '../../shared/tailoringFourFilleCosts.js';
 import { quoteTailoringAdjustments, publicTailoringItemPricing, tailoringAllowsFourFille } from "../../shared/tailoringAdjustments.js";
 import { SFIFA_METER_TYPES, sfifaQuantityUnits } from "../../shared/sfifaStock.js";
 import mongoose from "mongoose";
@@ -186,6 +187,12 @@ schema.pre("validate", function () {
   if (this.adjustments) {
     try {
       if (!tailoringAllowsFourFille(this.garmentType) && (this.adjustments.fourFilleUnitPrice !== 0 || this.items?.some(item => item.pricing?.fourFille))) throw new Error("4fille is unavailable for this garment");
+      const unitCost = this.adjustments.fourFilleUnitCost ?? 0;
+      if (!tailoringAllowsFourFille(this.garmentType) && unitCost !== 0) throw new Error('Unexpected 4fille cost');
+      if (this.adjustments.baseExpenseAmount !== undefined) {
+        const expense = expensesWithFourFille(this.adjustments.baseExpenseAmount, this.items, unitCost);
+        if (expense === null || expense !== this.expenseAmount) throw new Error('Inconsistent 4fille expenses');
+      } else if (fourFilleCostsTotal(this.items, unitCost) !== 0) throw new Error('Missing base expenses');
       if (!this.items?.length || this.items.some(item => !item.pricing)) throw new Error("Missing piece pricing");
       const quote = quoteTailoringAdjustments(this.items.map(item => ({ price: item.pricing.basePrice, fourFille: item.pricing.fourFille, discount: item.pricing.discount })), this.adjustments.fourFilleUnitPrice, this.adjustments.discount);
       if (quote.totalPrice !== this.totalPrice || quote.adjustments.subtotal !== this.adjustments.subtotal || quote.adjustments.discountAmount !== this.adjustments.discountAmount || quote.items.some((item, i) => item.price !== this.items[i].price || JSON.stringify(item.pricing) !== JSON.stringify(publicTailoringItemPricing(this.items[i].pricing)))) throw new Error("Inconsistent pricing");
@@ -219,7 +226,7 @@ schema.pre("validate", function () {
     return calculated;
   });
   if (this.costing.pricingVersion >= 2 && this.items.some((item, index) => !expected[index] || tailoringMoneyCents(this.adjustments ? item.pricing?.basePrice : item.price) !== tailoringMoneyCents(djellabaItemSalePrice(expected[index])))) this.invalidate('items', 'Invalid automatic sale prices');
-  const total = djellabaCostsTotal(expected);
+  const total = expensesWithFourFille(djellabaCostsTotal(expected), this.items, this.adjustments?.fourFilleUnitCost ?? 0);
   if (total === null || tailoringMoneyCents(total) !== tailoringMoneyCents(this.expenseAmount)) this.invalidate("expenseAmount", "Invalid cost snapshot");
 });
 schema.index({ idAdmin: 1, orderDate: -1, _id: -1 });

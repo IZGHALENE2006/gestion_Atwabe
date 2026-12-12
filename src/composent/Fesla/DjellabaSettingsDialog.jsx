@@ -18,7 +18,7 @@ export default function DjellabaSettingsDialog({ token, garmentType = "djellaba"
   useEffect(() => {
     const controller = new AbortController();
     loadDjellabaCostSettings(token, controller.signal, garmentType).then(value => {
-      if (!controller.signal.aborted) { setResult({ attempt, value }); setDraft({ ...Object.fromEntries(tailoringRateFields(garmentType, 3).map(key => [key, String(value.rates?.[key] ?? "")])), fourFillePrice: String(value.fourFillePrice ?? 0) }); setError(""); }
+      if (!controller.signal.aborted) { setResult({ attempt, value }); setDraft({ ...Object.fromEntries(tailoringRateFields(garmentType, 3).map(key => [key, String(value.rates?.[key] ?? "")])), fourFillePrice: String(value.fourFillePrice ?? 0), fourFilleCostPrice: String(value.fourFilleCostPrice ?? 0) }); setError(""); }
     }).catch(() => { if (!controller.signal.aborted) setResult({ attempt, error: true }); });
     return () => controller.abort();
   }, [token, attempt, garmentType]);
@@ -27,9 +27,9 @@ export default function DjellabaSettingsDialog({ token, garmentType = "djellaba"
   const submit = async event => {
     event.preventDefault(); if (busyRef.current || !state?.value?.canEdit) return;
     let rates;
-    try { rates = validateDjellabaRates(draft, garmentType, 3); if (!trousers && tailoringMoneyCents(draft.fourFillePrice) === null) throw Object.assign(new Error("invalidMoney"), { fields: { fourFillePrice: "invalidMoney" } }); } catch (failure) { setFields(failure.fields || {}); return; }
+    try { rates = validateDjellabaRates(draft, garmentType, 3); if (!trousers) for (const key of ["fourFilleCostPrice", "fourFillePrice"]) if (tailoringMoneyCents(draft[key]) === null) throw Object.assign(new Error("invalidMoney"), { fields: { [key]: "invalidMoney" } }); } catch (failure) { setFields(failure.fields || {}); return; }
     busyRef.current = true; setBusy(true); setError(""); setFields({});
-    try { const value = await saveDjellabaCostSettings(rates, state.value.version, token, garmentType, trousers ? undefined : draft.fourFillePrice); if (dialogRef.current?.open) { dialogRef.current.close(); onSaved(value); } }
+    try { const value = await saveDjellabaCostSettings(rates, state.value.version, token, garmentType, trousers ? undefined : draft.fourFillePrice, trousers ? undefined : draft.fourFilleCostPrice); if (dialogRef.current?.open) { dialogRef.current.close(); onSaved(value); } }
     catch (failure) { if (dialogRef.current?.open) { const code = failure.response?.data?.message; setError(["costSettingsConflict", "invalidCostSettings", "forbidden"].includes(code) ? code : "costSettingsFailed"); setFields(failure.response?.data?.fields || {}); } }
     finally { busyRef.current = false; if (dialogRef.current?.open) setBusy(false); }
   };
@@ -47,7 +47,12 @@ export default function DjellabaSettingsDialog({ token, garmentType = "djellaba"
             <p className={"fesla-sfifa-margin" + (margin < 0 ? " is-loss" : "")}><span>{t("fesla.salePricing.profitMargin")}</span><output aria-live="polite" data-sfifa-margin={width} data-value={margin ?? ""}><bdi>{money(margin)} {t("fesla.currency")}</bdi></output></p>
           </section>;
         })}
-        {!trousers && <section className="fesla-sfifa-price-group" data-four-fille-settings>{rateInput("fourFillePrice", t("fesla.adjustments.fourFillePrice"))}<p className="fesla-cost-settings-hint">{t("fesla.adjustments.fourFilleSettingsHint")}</p></section>}
+        {!trousers && <section className="fesla-sfifa-price-group" data-four-fille-settings>
+          <h3 dir="ltr">4fille</h3>
+          <div className="fesla-sfifa-price-fields">{rateInput("fourFilleCostPrice", t("fesla.adjustments.fourFilleCostPrice"))}{rateInput("fourFillePrice", t("fesla.adjustments.fourFillePrice"))}</div>
+          <p className={"fesla-sfifa-margin" + (tailoringProfitAmount(draft.fourFillePrice, draft.fourFilleCostPrice) < 0 ? " is-loss" : "")}><span>{t("fesla.salePricing.profitMargin")}</span><output aria-live="polite" data-four-fille-margin data-value={tailoringProfitAmount(draft.fourFillePrice, draft.fourFilleCostPrice) ?? ""}><bdi>{money(tailoringProfitAmount(draft.fourFillePrice, draft.fourFilleCostPrice))} {t("fesla.currency")}</bdi></output></p>
+          <p className="fesla-cost-settings-hint">{t("fesla.adjustments.fourFilleSettingsHint")}</p>
+        </section>}
       </fieldset>
       {error && <div role="alert" className="fesla-action-error"><p>{t("fesla.errors." + error)}</p>{error === "costSettingsConflict" && <button type="button" disabled={busy} onClick={() => { setAttempt(value => value + 1); setError(""); }}>{costText("reloadPrices")}</button>}</div>}
       <footer><button type="button" disabled={busy} onClick={close}>{t("common.cancel")}</button>{state.value.canEdit && <button type="submit" disabled={busy}>{t(busy ? "common.loading" : "fesla.costs.saveSettings")}</button>}</footer>
