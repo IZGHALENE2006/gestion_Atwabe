@@ -37,7 +37,7 @@ const publicOrder = async (document) => {
   const totalPrice = order.totalPrice ?? 0, paidAmount = order.paidAmount ?? 0;
   const items = tailoringOrderItems({ ...order, items: _items, photo }).map(raw => { const { photo: itemPhoto, fabricSale: _fabricSale, ...item } = raw; return { ...item, hasPhoto: Boolean(itemPhoto) }; });
   const garmentType = tailoringGarmentType(order);
-  return publicTailoringCreditOrder({ ...order, ...(order.customerReceipt ? { customerReceipt: publicTailoringReceipt(order.customerReceipt) } : {}), garmentType, ...((tailoringHasExpenses(order) || order.costing) ? { profitAmount: tailoringProfitAmount(totalPrice, order.expenseAmount) } : {}), items, deliveredAt: order.deliveredAt ?? null, addedPayments: paymentReceipts.map((receipt, index) => publicPayment(order, receipt, index)), barcode: tailoringOrderBarcode(order), totalPrice, paidAmount, remainingAmount: tailoringRemainingAmount(totalPrice, paidAmount), hasPhoto: Boolean(photo) }, document);
+  return publicTailoringCreditOrder({ ...order, ...(order.cancellationReceipt ? { cancellationReceipt: publicTailoringReceipt(order.cancellationReceipt) } : {}), ...(order.customerReceipt ? { customerReceipt: publicTailoringReceipt(order.customerReceipt) } : {}), garmentType, ...((tailoringHasExpenses(order) || order.costing) ? { profitAmount: tailoringProfitAmount(totalPrice, order.expenseAmount) } : {}), items, deliveredAt: order.deliveredAt ?? null, addedPayments: paymentReceipts.map((receipt, index) => publicPayment(order, receipt, index)), barcode: tailoringOrderBarcode(order), totalPrice, paidAmount, remainingAmount: tailoringRemainingAmount(totalPrice, paidAmount), hasPhoto: Boolean(photo) }, document);
 };
 const sendError = (res, error, fallback) => {
   if (error.message === "invalidOrder") return res.status(400).json({ message: "invalidOrder", fields: error.fields });
@@ -355,6 +355,8 @@ export async function cancelTailoringOrder(req, res) {
     if (order.deliveredAt) order.deliveryFinancials ||= createTailoringDeliveryFinancials(order);
     order.cancelledAt = new Date();
     order.cancelledBy = req.tailoringAccess.creator;
+    const currentCustomerOrder = await publicOrder(order);
+    order.cancellationReceipt = createTailoringReceipt({ ...order.toObject(), paidAmount: currentCustomerOrder.paidAmount }, { kind: 'cancellation', reference: tailoringOrderBarcode(order) + '-C', issuedAt: order.cancelledAt, refundAmount: currentCustomerOrder.paidAmount, refundConfirmed: true });
     // Return reserved materials only when cancellation occurs before delivery.
     const savedOrder = (order.fabricStock || order.sfifaStock) ? await saveTailoringFabricStock(order, { actor: req.tailoringAccess.creator }) : await order.save();
     res.json(await publicOrder(await finishTailoringCredit(savedOrder)));

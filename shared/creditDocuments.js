@@ -12,7 +12,7 @@ export function creditDocument(user, selection = {}) {
     const payment = selection.payment;
     const snapshot = payment.balanceSnapshot;
     const historical = snapshot && ["total", "paidBefore", "paidAfter", "remainingBefore", "remainingAfter"].every(key => Number.isFinite(snapshot[key]));
-    return { kind: "payment", actor: payment.actor, reference: payment.reference || creditPaymentReference(user._id, payment, Math.max(0, selection.index ?? user.paymentHistory?.indexOf(payment) ?? 0)), date: payment.Date, customer: historical ? snapshot.customer : customer, amount: creditRound(payment.amount), note: payment.note || "", historical: Boolean(historical), ...(historical ? { total: snapshot.total, paidBefore: snapshot.paidBefore, paid: snapshot.paidAfter, remainingBefore: snapshot.remainingBefore, remaining: snapshot.remainingAfter } : { total: user.summary?.total ?? creditRound(user.Total), paid: user.summary?.paid ?? creditRound(user.Paye), remaining: user.summary?.remaining ?? creditRound(Math.max(user.Total - user.Paye, 0)) }) };
+    return { kind: "payment", actor: payment.actor, reference: payment.reference || creditPaymentReference(user._id, payment, Math.max(0, selection.index ?? user.paymentHistory?.indexOf(payment) ?? 0)), date: payment.Date, customer: historical ? snapshot.customer : customer, amount: creditRound(payment.amount), note: payment.note || "", historical: Boolean(historical), ...(historical ? { total: snapshot.total, paidBefore: snapshot.paidBefore, paid: snapshot.paidAfter, remainingBefore: snapshot.remainingBefore, remaining: snapshot.remainingAfter } : { total: user.summary?.total ?? creditRound(user.Total), paid: user.summary?.paid ?? creditRound(user.Paye), remaining: user.summary?.remaining ?? creditRound(user.Total - user.Paye) }) };
   }
   if (selection.kind === "invoice") {
     const invoice = user.creditInvoices?.find(entry => (selection.reference && entry.reference === selection.reference) || (selection.line?.invoiceId && entry.id === selection.line.invoiceId));
@@ -22,7 +22,7 @@ export function creditDocument(user, selection = {}) {
       return { kind: "invoice", actor: line.actor, reference: `CI-${String(user._id).toUpperCase()}-${line.id}`, date: line.Date, customer, lines: [line], total, paid, remaining: creditRound(Math.max(total - paid, 0)) };
     }
   }
-  return { kind: "statement", reference: `CR-${String(user._id).toUpperCase()}`, date: selection.issuedAt || new Date().toISOString(), customer, lines: user.produit || [], total: user.summary?.total ?? creditRound(user.Total), paid: user.summary?.paid ?? creditRound(user.Paye), remaining: user.summary?.remaining ?? creditRound(Math.max(user.Total - user.Paye, 0)) };
+  return { kind: "statement", reference: `CR-${String(user._id).toUpperCase()}`, date: selection.issuedAt || new Date().toISOString(), customer, lines: user.produit || [], total: user.summary?.total ?? creditRound(user.Total), paid: user.summary?.paid ?? creditRound(user.Paye), remaining: user.summary?.remaining ?? creditRound(user.Total - user.Paye) };
 }
 
 // Derive the journal from immutable invoices and receipts. Reprinting or reading

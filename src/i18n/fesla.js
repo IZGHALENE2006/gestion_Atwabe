@@ -16,6 +16,7 @@ export const feslaFrench = {
     fields: { shoulder: "Épaule", sleeve: "Manche", chest: "Poitrine", length: "Longueur", sleevePlacement: "Placement de la manche", sleeveHead: "Tête de manche", jlail: "Jlaïl", collar: "Col" },
   },
   receipts: {
+    cancellationTitle: "Reçu d’annulation et de remboursement", cancellationAction: "Reçu d’annulation", refunded: "Montant remboursé", refundConfirmation: "La totalité du montant payé a été remboursée à : {{name}}.", noRefund: "Aucun montant n’avait été versé par : {{name}}.", refundUnrecorded: "Aucun remboursement confirmé n’a été enregistré pour cette ancienne annulation.", refundPrompt: "En confirmant, vous attestez avoir remboursé la totalité du montant payé ({{amount}} DH) à : {{name}}. Un reçu sera enregistré.",
     orderAction: "Reçu de commande", paymentAction: "Reçu de paiement", orderTitle: "Reçu de commande", paymentTitle: "Reçu de paiement",
     previewHint: "Vérifiez le reçu puis lancez l’impression.", print: "Imprimer le reçu", printing: "Impression…", reference: "Référence du reçu",
     shopFallback: "Atelier de couture", orderKind: "Type de commande", item: "Article", fabric: "Tissu et détails", price: "Prix convenu",
@@ -209,7 +210,8 @@ export const feslaFrench = {
   garmentPrice: "Prix de cette djellaba",
   garmentsCount: "Nombre de djellabas : {{count}}",
   moreGarments: "Autres : {{count}}",
-  errors: { ...workerSfifaErrorsFrench, deliveredPiecesLocked: 'Les pièces déjà livrées ne peuvent pas être ajoutées ou supprimées de cette commande.', chooseDeliveryPieces: 'Choisissez au moins une pièce à livrer.', piecesAlreadyDelivered: 'Une pièce sélectionnée a déjà été livrée. Actualisez la commande.', partiallyDeliveredLocked: 'Cette commande a déjà une livraison partielle. Ses pièces et prix sont conservés.',
+  errors: {
+    customerDebtOptionsLoading: "Chargement du crédit en cours. Patientez avant de confirmer.", customerDebtOptionsFailed: "Rechargez le détail du crédit ou désactivez son règlement.", customerDebtInvalidAmount: "Montant du crédit antérieur invalide.", ...workerSfifaErrorsFrench, deliveredPiecesLocked: 'Les pièces déjà livrées ne peuvent pas être ajoutées ou supprimées de cette commande.', chooseDeliveryPieces: 'Choisissez au moins une pièce à livrer.', piecesAlreadyDelivered: 'Une pièce sélectionnée a déjà été livrée. Actualisez la commande.', partiallyDeliveredLocked: 'Cette commande a déjà une livraison partielle. Ses pièces et prix sont conservés.',
     ...tailoringAdjustmentsFrench,
     chooseStockSfifa: "Choisissez une sfifa du stock.",
     invalidSfifaMeters: "Indiquez un métrage positif avec au plus trois décimales.",
@@ -288,6 +290,7 @@ export const feslaArabic = {
     fields: { shoulder: "الكتف", sleeve: "الكم", chest: "الصدر", length: "الطول", sleevePlacement: "تركيز الكم", sleeveHead: "رأس الكم", jlail: "الجلايل", collar: "الكول" },
   },
   receipts: {
+    cancellationTitle: "وصل إلغاء الطلب وإرجاع المبلغ", cancellationAction: "وصل الإلغاء", refunded: "المبلغ المُعاد", refundConfirmation: "تم إرجاع كامل المبلغ المدفوع إلى صاحبه: {{name}}.", noRefund: "لم يسبق استلام مبلغ من صاحب الطلب: {{name}}.", refundUnrecorded: "لم يُسجَّل تأكيد إرجاع مبلغ لهذا الإلغاء القديم.", refundPrompt: "بتأكيد الإلغاء، تؤكد إرجاع كامل المبلغ المدفوع ({{amount}} درهم) إلى صاحبه: {{name}}، وسيُحفظ وصل بذلك.",
     orderAction: "وصل الطلب", paymentAction: "وصل الدفعة", orderTitle: "وصل طلب تفصيل", paymentTitle: "وصل استلام دفعة",
     previewHint: "راجع بيانات الوصل ثم اطبعه.", print: "طباعة الوصل", printing: "جارٍ الطباعة…", reference: "مرجع الوصل",
     shopFallback: "محل الخياطة", orderKind: "نوع الطلب", item: "القطعة", fabric: "الثوب والتفاصيل", price: "الثمن المتفق عليه",
@@ -481,7 +484,7 @@ export const feslaArabic = {
   garmentPrice: "سعر هذه الجلابة",
   garmentsCount: "عدد الجلابيب: {{count}}",
   moreGarments: "إضافية: {{count}}",
-  errors: { ...workerSfifaErrorsArabic, deliveredPiecesLocked: 'لا يمكن إضافة قطع أو حذفها من قائمة الطلب بعد تسليم قطعه.', chooseDeliveryPieces: 'حدّد قطعة واحدة على الأقل لتسليمها.', piecesAlreadyDelivered: 'سبق تسليم إحدى القطع المحددة. يرجى تحديث الطلب.', partiallyDeliveredLocked: 'تم تسليم جزء من هذا الطلب؛ تُحفظ بيانات قطعه وأسعاره كما سُجّلت.',
+  errors: { customerDebtOptionsLoading: "جارٍ تحميل تفاصيل الدين. انتظر قبل التأكيد.", customerDebtOptionsFailed: "أعد تحميل تفاصيل الدين أو ألغِ تفعيل تسديده.", customerDebtInvalidAmount: "أدخل مبلغًا صحيحًا لتسديد الدين السابق.", ...workerSfifaErrorsArabic, deliveredPiecesLocked: 'لا يمكن إضافة قطع أو حذفها من قائمة الطلب بعد تسليم قطعه.', chooseDeliveryPieces: 'حدّد قطعة واحدة على الأقل لتسليمها.', piecesAlreadyDelivered: 'سبق تسليم إحدى القطع المحددة. يرجى تحديث الطلب.', partiallyDeliveredLocked: 'تم تسليم جزء من هذا الطلب؛ تُحفظ بيانات قطعه وأسعاره كما سُجّلت.',
     ...tailoringAdjustmentsArabic,
     chooseStockSfifa: "اختر سفيفة من المخزون.",
     invalidSfifaMeters: "أدخل عدد أمتار السفيفة أكبر من صفر، حتى ثلاثة أرقام بعد الفاصلة.",

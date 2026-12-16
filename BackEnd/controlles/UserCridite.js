@@ -5,6 +5,8 @@ import mongoose from "mongoose";
 import { createHash } from "node:crypto";
 import { creditCustomer, creditInvoiceReference, creditPaymentReference } from "../../shared/creditDocuments.js";
 import { CREDIT_CUSTOMER_FIELDS, validateCreditCustomerProfile } from '../../shared/creditCustomerProfile.js';
+import { tailoringMoneyCents } from '../../shared/tailoring.js';
+import { normalizeCustomerDebtAmount } from '../../shared/customerDebtPayments.js';
 
 const toNumber = (value, fallback = 0) => {
   const parsed = Number(value);
@@ -39,7 +41,7 @@ export const buildCreditPayload = (userDoc) => {
 
   const total = round2(user.Total);
   const paid = round2(user.Paye);
-  const remaining = round2(Math.max(total - paid, 0));
+  const remaining = round2(total - paid);
   const totalQuantity = toNumber(user.Qauntite);
 
   const produit = (user.produit || []).map((item) => {
@@ -131,7 +133,7 @@ export const UpdateUserCridite = async (req, res) => {
 };
 export function creditReceipt(user, amount, { paidBefore, date, source, invoiceId, actor, note = "", requestId, fingerprint }) {
   const total = round2(user.Total), paidAfter = round2(paidBefore + amount);
-  return { id: new mongoose.Types.ObjectId().toString(), amount, note, Date: date, source, ...(actor ? { actor } : {}), ...(invoiceId ? { invoiceId } : {}), ...(requestId ? { requestId, requestFingerprint: fingerprint } : {}), balanceSnapshot: { total, paidBefore, paidAfter, remainingBefore: round2(Math.max(total - paidBefore, 0)), remainingAfter: round2(Math.max(total - paidAfter, 0)), customer: creditCustomer(user) } };
+  return { id: new mongoose.Types.ObjectId().toString(), amount, note, Date: date, source, ...(actor ? { actor } : {}), ...(invoiceId ? { invoiceId } : {}), ...(requestId ? { requestId, requestFingerprint: fingerprint } : {}), balanceSnapshot: { version: 2, total, paidBefore, paidAfter, remainingBefore: round2(total - paidBefore), remainingAfter: round2(total - paidAfter), customer: creditCustomer(user) } };
 }
 
 // Add User Cridite
@@ -277,8 +279,9 @@ export const AddUserPayment = async (req, res) => {
   try {
     const { ownerId, actor } = await creditAccessFor(req);
     if (!ownerId) throw creditFailure("Unauthorized", 401);
-    const safeAmount = round2(toNumber(req.body?.amount)), note = typeof req.body?.note === "string" ? req.body.note.trim() : "";
-    if (safeAmount <= 0) throw creditFailure("Payment must be greater than 0", 400);
+    const amountCents = tailoringMoneyCents(normalizeCustomerDebtAmount(req.body?.amount)), note = typeof req.body?.note === "string" ? req.body.note.trim() : "";
+    if (amountCents === null || amountCents <= 0) throw creditFailure("Payment must be greater than 0", 400);
+    const safeAmount = amountCents / 100;
     const requestId = creditRequestId(req.body), fingerprint = creditFingerprint({ amount: safeAmount, note });
     const result = await mutateCredit(req.params.id, ownerId, user => {
       const previous = requestId && user.paymentHistory.find(payment => payment.requestId === requestId);
@@ -288,8 +291,7 @@ export const AddUserPayment = async (req, res) => {
         return { unchanged: true, document: { kind: "payment", reference: creditPaymentReference(user._id, previous, user.paymentHistory.indexOf(previous)) } };
       }
       if (requestId && user.creditInvoices.some(invoice => invoice.requestId === requestId)) throw creditFailure("creditRequestConflict", 409);
-      const paidBefore = round2(user.Paye), remainingBefore = round2(Math.max(toNumber(user.Total) - paidBefore, 0));
-      if (safeAmount > remainingBefore) throw creditFailure(`Payment exceeds remaining amount (${remainingBefore} DH)`, 400);
+      const paidBefore = round2(user.Paye);
       const payment = creditReceipt(user, safeAmount, { paidBefore, date: new Date(), source: "payment", actor, note, requestId, fingerprint });
       user.Paye = round2(paidBefore + safeAmount); user.paymentHistory.push(payment);
       return { document: { kind: "payment", reference: creditPaymentReference(user._id, payment, user.paymentHistory.length - 1) } };
@@ -308,7 +310,7 @@ export const DeleteCreditProduct = async (req, res) => {
       if (user.produit[index].tailoringOrderId) throw creditFailure("tailoringOrderLinked", 409);
       if (user.produit[index].fabricInvoiceId) throw creditFailure('fabricInvoiceLinked', 409);
       const line = user.produit[index], lineTotal = round2(line.lineTotal ?? toNumber(line.prix) * toNumber(line.Quantite, 1)), upfront = round2(toNumber(line.Paiement)), qty = Math.max(1, Math.floor(toNumber(line.Quantite, 1)));
-      user.produit.splice(index, 1); user.Total = round2(Math.max(toNumber(user.Total) - lineTotal, 0)); user.Paye = Math.min(round2(Math.max(toNumber(user.Paye) - upfront, 0)), user.Total); user.Qauntite = Math.max(toNumber(user.Qauntite) - qty, 0);
+      user.produit.splice(index, 1); user.Total = round2(Math.max(toNumber(user.Total) - lineTotal, 0)); user.Paye = round2(Math.max(toNumber(user.Paye) - upfront, 0)); user.Qauntite = Math.max(toNumber(user.Qauntite) - qty, 0);
       return {};
     });
     return res.json({ message: "Credit product removed", user: buildCreditPayload(result.user) });

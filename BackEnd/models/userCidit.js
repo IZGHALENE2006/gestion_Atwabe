@@ -5,7 +5,8 @@ const requestFields = { requestId: { type: String, default: undefined }, request
 const customerSchema = new mongoose.Schema({ name: String, phone: String, cin: String }, { _id: false });
 const profileSchema = new mongoose.Schema({ name: String, phone: String, cin: String, email: String }, { _id: false });
 const moneyField = { type: Number, required: true, min: 0 };
-const balanceSchema = new mongoose.Schema({ total: moneyField, paidBefore: moneyField, paidAfter: moneyField, remainingBefore: moneyField, remainingAfter: moneyField, customer: { type: customerSchema, required: true } }, { _id: false });
+const signedMoneyField = { type: Number, required: true };
+const balanceSchema = new mongoose.Schema({ version: { type: Number, enum: [2], default: undefined }, total: moneyField, paidBefore: moneyField, paidAfter: moneyField, remainingBefore: signedMoneyField, remainingAfter: signedMoneyField, customer: { type: customerSchema, required: true } }, { _id: false });
 
 const CreditProductSchema = new mongoose.Schema(
   {
@@ -52,11 +53,13 @@ const CreditProductSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const allocationSchema = new mongoose.Schema({ invoiceId: { type: String, required: true }, amount: { type: Number, required: true, min: 0.01 } }, { _id: false });
 const PaymentSchema = new mongoose.Schema(
   {
     id: { type: String, default: undefined },
     actor: { type: creditActorSchema, default: undefined },
     ...requestFields,
+    allocations: { type: [allocationSchema], default: undefined },
     source: { type: String, enum: ["initial", "payment"], default: undefined },
     invoiceId: { type: String, default: undefined },
     balanceSnapshot: { type: balanceSchema, default: undefined },
@@ -80,9 +83,11 @@ const PaymentSchema = new mongoose.Schema(
 
 PaymentSchema.pre("validate", function () {
   const b = this.balanceSnapshot;
-  if (b && (creditRound(b.paidBefore + this.amount) !== creditRound(b.paidAfter) || creditRound(Math.max(b.total - b.paidBefore, 0)) !== creditRound(b.remainingBefore) || creditRound(Math.max(b.total - b.paidAfter, 0)) !== creditRound(b.remainingAfter))) this.invalidate("balanceSnapshot", "Inconsistent payment receipt");
+  if (this.allocations?.length && (new Set(this.allocations.map(row => row.invoiceId)).size !== this.allocations.length || Math.round(this.allocations.reduce((sum, row) => sum + Math.round(row.amount * 100), 0)) !== Math.round(this.amount * 100))) this.invalidate('allocations', 'Invalid payment allocation');
+  const remaining = paid => creditRound(b.version === 2 ? b.total - paid : Math.max(b.total - paid, 0));
+  if (b && (creditRound(b.paidBefore + this.amount) !== creditRound(b.paidAfter) || remaining(b.paidBefore) !== creditRound(b.remainingBefore) || remaining(b.paidAfter) !== creditRound(b.remainingAfter))) this.invalidate("balanceSnapshot", "Inconsistent payment receipt");
 });
-const invoiceSchema = new mongoose.Schema({ id: { type: String, required: true }, ...requestFields, actor: { type: creditActorSchema, default: undefined }, origin: { type: String, enum: ["manual", "cashier", "fabric", "tailoring"], default: undefined }, Date: { type: Date, required: true }, customer: { type: customerSchema, required: true }, line: { type: CreditProductSchema, default: undefined }, lines: { type: [CreditProductSchema], default: undefined }, total: moneyField, paid: moneyField, remaining: moneyField, cancelledAt: Date, cancelledBy: { type: creditActorSchema }, cancelledPaid: Number }, { _id: false });
+const invoiceSchema = new mongoose.Schema({ id: { type: String, required: true }, ...requestFields, actor: { type: creditActorSchema, default: undefined }, origin: { type: String, enum: ["manual", "cashier", "fabric", "tailoring"], default: undefined }, Date: { type: Date, required: true }, customer: { type: customerSchema, required: true }, line: { type: CreditProductSchema, default: undefined }, lines: { type: [CreditProductSchema], default: undefined }, total: moneyField, paid: moneyField, remaining: moneyField, cancelledAt: Date, cancelledBy: { type: creditActorSchema }, cancelledPaid: Number, refundedAmount: { type: Number, min: 0 } }, { _id: false });
 invoiceSchema.pre("validate", function () { if (!this.line && !this.lines?.length) this.invalidate("lines", "Invoice purchases are required"); });
 
 const UserCriditShema = new mongoose.Schema(

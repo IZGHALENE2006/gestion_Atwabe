@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { tailoringOrderReceipt, tailoringPaymentReceipt } from '../shared/tailoringReceipts.js';
+import { tailoringOrderReceipt, tailoringPaymentReceipt, createTailoringReceipt } from '../shared/tailoringReceipts.js';
 import { tailoringReadyMessage, tailoringReceiptFilename, tailoringReceiptMessage } from '../shared/tailoringSharing.js';
 import { canEmployeeOperation, validateEmployeePermissions } from '../shared/employeeOperations.js';
 import { creditWhatsAppUrl } from '../shared/creditSharing.js';
@@ -92,4 +92,13 @@ test('long multi-piece Arabic and French PDF receipts repeat headers across page
     const pages = await inspect(await createTailoringReceiptPDF(receipt, {}, options(language)));
     assert.ok(pages.length >= 3); assert.equal(pages.map(page => page.text).join(' ').match(/supérieure/g).length, 45);
   }
+});
+
+for (const language of ['ar', 'fr']) test(language + ' cancellation PDF confirms a full refund to the owner and contains no private cost data', async () => {
+ const o=options(language), receipt=createTailoringReceipt(order,{kind:'cancellation',reference:'FS-CANCEL-C',issuedAt:'2026-12-14T10:00:00Z',refundAmount:100,refundConfirmed:true});
+ const pages=await inspect(await createTailoringReceiptPDF(receipt,{},o));
+ const text=pages.map(page=>page.text).join(' ');
+ summary(pages,o.t('fesla.receipts.refunded'),'100');
+ assert.match(text,/SARL/);assert.doesNotMatch(text,/PRIVATE|9999|Premium/);
+ const message=tailoringReceiptMessage(receipt,o);assert.ok(message.includes(o.t('fesla.receipts.cancellationTitle')));assert.ok(message.includes(order.clientName));
 });

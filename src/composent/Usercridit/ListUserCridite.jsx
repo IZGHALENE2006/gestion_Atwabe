@@ -190,9 +190,10 @@ const ListUsercridite = () => {
                     {formatMoney(user?.summary?.paid)}
                   </td>
                   <td className="px-8 py-5">
-                    <span className="px-4 py-1.5 rounded-full bg-rose-50 dark:bg-rose-500/10 text-rose-600 font-black text-xs">
-                      {formatMoney(user?.summary?.remaining)}
+                    <span className={'px-4 py-1.5 rounded-full font-black text-xs ' + (user?.summary?.remaining < 0 ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-rose-50 dark:bg-rose-500/10 text-rose-600')} data-credit-customer-balance={user._id} data-value={user?.summary?.remaining}>
+                      <bdi>{formatMoney(user?.summary?.remaining)}</bdi>
                     </span>
+                    {user?.summary?.remaining < 0 && <small className="mt-2 block text-xs font-bold text-emerald-700 dark:text-emerald-300">{t('creditDocuments.creditBalance')}</small>}
                   </td>
                   <td className="px-8 py-5 font-bold text-slate-500 dark:text-slate-400">
                     {user.phone || "-"}

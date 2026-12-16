@@ -28,6 +28,7 @@ export default function CreditDocumentPaper({ document: data, settings, paperRef
     {receipt && !data.historical && <p className="credit-paper-legacy" data-credit-legacy-note>{t("creditDocuments.legacyNote")}</p>}
     {!receipt && data.discountSummary?.length > 0 && <dl className="credit-paper-totals">{data.discountSummary.map(row => <div key={row.key}><dt>{t(row.labelKey)}</dt><dd data-credit-print-discount={row.key} data-value={row.value}><bdi>{row.key === 'subtotal' ? '' : '−'}{money(row.value)}</bdi></dd></div>)}</dl>}
     <dl className="credit-paper-totals">{rows.map(([key, value], index) => <div key={key} className={index === rows.length - 1 ? "is-final" : ""}><dt>{t(`creditDocuments.${key}`)}</dt><dd data-credit-print-amount={key} data-value={value}><bdi>{money(value)}</bdi></dd></div>)}</dl>
+    {data.remaining < 0 && <p className="credit-paper-note" data-credit-advance-note>{t('creditDocuments.advanceNote', { amount: money(-data.remaining) })}</p>}
     {receipt && data.historical && <p className="credit-paper-account"><span>{t("creditDocuments.totalAtPayment")}: <bdi>{money(data.total)}</bdi></span><span>{t("creditDocuments.paidAfter")}: <bdi>{money(data.paid)}</bdi></span></p>}
     {data.kind === "statement" && <p className="credit-paper-note">{t("creditDocuments.statementNote")}</p>}
     {receipt && data.note && <section className="credit-paper-note"><strong>{t("creditDocuments.note")}</strong><p dir="auto">{data.note}</p></section>}

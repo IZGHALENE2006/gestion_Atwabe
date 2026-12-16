@@ -40,6 +40,7 @@ test('cancellation removes revenue and profit for all five sections and retains 
     assert.equal(result.status,200,JSON.stringify(result));const cancelled=result.data;
     assert.deepEqual(cancelled.cancelledBy,{id:employee,name:'خديجة الأصلية',role:'Employe'});
     assert.ok(new Date(cancelled.cancelledAt).getFullYear()>=2026);
+    assert.equal(cancelled.cancellationReceipt.kind,'cancellation');assert.equal(cancelled.cancellationReceipt.refundAmount,100);assert.equal(cancelled.cancellationReceipt.refundRecipient,saved.clientName);assert.equal(cancelled.cancellationReceipt.refundConfirmed,true);
     assert.equal(cancelled.deliveredAt,saved.deliveredAt);assert.deepEqual(cancelled.deliveryFinancials,saved.deliveryFinancials);
     assert.deepEqual([cancelled.totalPrice,cancelled.paidAmount,cancelled.remainingAmount],[500,100,400]);
     assert.equal(tailoringProfitEntries([cancelled],type).length,0);
@@ -61,7 +62,7 @@ test('repeated and concurrent cancellation cannot deduct twice or replace the or
   f.staff.name='اسم آخر';
   const repeated=await cancel(saved,staff);assert.equal(repeated.status,200);
   assert.equal(repeated.data.__v,version);assert.equal(repeated.data.cancelledAt,original.cancelledAt);assert.deepEqual(repeated.data.cancelledBy,original.cancelledBy);
-  assert.equal(f.orders.get(saved._id).__v,version);
+  assert.deepEqual(repeated.data.cancellationReceipt,original.cancellationReceipt);assert.equal(f.orders.get(saved._id).__v,version);
 });
 
 test('pending orders, failed saves and stale writes do not remove recognized profit',async t=>{

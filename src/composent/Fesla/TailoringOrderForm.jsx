@@ -1,3 +1,5 @@
+import CustomerDebtPaymentScope from '../Clients/CustomerDebtPaymentScope.jsx';
+import useCustomerDebtPayment from '../Clients/useCustomerDebtPayment.js';
 import { expensesWithFourFille } from '../../../shared/tailoringFourFilleCosts.js';
 import { createRequestId } from '../../../shared/requestId.js';
 import TailoringClientPicker from "./TailoringClientPicker.jsx";
@@ -14,7 +16,7 @@ import useEmployeeOperations from "../../hooks/useEmployeeOperations.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { IoAddOutline, IoCloseOutline } from "react-icons/io5";
-import { MAX_TAILORING_ITEMS, todayTailoringDate, validateTailoringOrder, tailoringRemainingAmount, tailoringOrderItems, tailoringGarmentType, tailoringProfitAmount, tailoringHasExpenses, tailoringUsesSfifa } from "../../../shared/tailoring.js";
+import { MAX_TAILORING_ITEMS, todayTailoringDate, tailoringMoneyCents, validateTailoringOrder, tailoringRemainingAmount, tailoringOrderItems, tailoringGarmentType, tailoringProfitAmount, tailoringHasExpenses, tailoringUsesSfifa } from "../../../shared/tailoring.js";
 import { loadFabrics } from "../Atwabe/fabricsApi.js";
 import { djellabaItemCosts, djellabaItemSalePrice, djellabaCostsTotal, tailoringFabricCost, tailoringFabricCostsTotal, trouserLaborRates, trouserLaborCostsTotal, trouserOrderCostsTotal } from "../../../shared/tailoringCosts.js";
 import DjellabaSettingsDialog from "./DjellabaSettingsDialog.jsx";
@@ -110,6 +112,7 @@ export default function TailoringOrderForm({ order, garmentType: sectionType = "
     }).catch(() => { if (!controller.signal.aborted) setCostResult({ token, attempt: costAttempt, loading: false, error: true }); });
     return () => controller.abort();
   }, [token, costAttempt, garmentType, salePricingVersion]);
+  const debtPayment = useCustomerDebtPayment({ id: data.clientId, currentAmount: Math.max(0, (tailoringMoneyCents(data.paidAmount) || 0) - (tailoringMoneyCents(order?.paidAmount || 0) || 0)) / 100, token });
   const close = () => { if (!savingRef.current) { dialogRef.current.close(); onClose(); } };
   const submit = async event => {
     event.preventDefault();
@@ -128,17 +131,17 @@ export default function TailoringOrderForm({ order, garmentType: sectionType = "
     if (!order && (submissionRef.current?.fingerprint !== fingerprint || files.some((file, index) => file !== submissionRef.current?.files[index]))) submissionRef.current = { fingerprint, files, requestId: createRequestId() };
     savingRef.current = true; setSaving(true); setError(""); setFields({});
     try {
-      const saved = await saveTailoringOrder(input, data.items, false, token, order, submissionRef.current?.requestId);
+      const saved = await debtPayment.run(() => saveTailoringOrder(input, data.items, false, token, order, submissionRef.current?.requestId));
       if (dialogRef.current?.open) { dialogRef.current.close(); onSaved(saved); }
     } catch (failure) {
       if (dialogRef.current?.open) {
-        const code = failure.response?.data?.message;
-        setError(["sfifaWorkerUnavailable", "insufficientWorkerSfifa", "clientRegistrationAmbiguous", "invalidClientRegistration", "clientRegistrationNewOrderOnly", "creditDepositRequired", "chooseCreditClient", "creditCustomerAmbiguous", "creditAccountUnavailable", "creditOrderLocked", "sfifaStockUnavailable", "insufficientSfifaStock", "sfifaStockReturnLimit", "fabricStockRequired", "fabricStockUnavailable", "insufficientFabricStock", "fabricStockReturnLimit", "invalidOrder", "invalidRequest", "requestConflict", "fabricNotFound", "notFound", "forbidden", "conflict", "imageTooLarge", "imagesTotalTooLarge", "imageTypeInvalid", "imageUploadInvalid", "itemsRequired", "costSettingsRequired", "costSettingsChanged", "fabricPriceMissing", "fabricPriceChanged"].includes(code) ? code : "saveFailed");
+        const code = failure.response?.data?.message || failure.message;
+        setError(["customerDebtOptionsLoading", "customerDebtOptionsFailed", "customerDebtInvalidAmount", "sfifaWorkerUnavailable", "insufficientWorkerSfifa", "clientRegistrationAmbiguous", "invalidClientRegistration", "clientRegistrationNewOrderOnly", "creditDepositRequired", "chooseCreditClient", "creditCustomerAmbiguous", "creditAccountUnavailable", "creditOrderLocked", "sfifaStockUnavailable", "insufficientSfifaStock", "sfifaStockReturnLimit", "fabricStockRequired", "fabricStockUnavailable", "insufficientFabricStock", "fabricStockReturnLimit", "invalidOrder", "invalidRequest", "requestConflict", "fabricNotFound", "notFound", "forbidden", "conflict", "imageTooLarge", "imagesTotalTooLarge", "imageTypeInvalid", "imageUploadInvalid", "itemsRequired", "costSettingsRequired", "costSettingsChanged", "fabricPriceMissing", "fabricPriceChanged"].includes(code) ? code : "saveFailed");
         setFields(failure.response?.data?.fields || {});
       }
     } finally { savingRef.current = false; if (dialogRef.current?.open) setSaving(false); }
   };
-  return <><dialog ref={dialogRef} dir={i18n.dir()} aria-labelledby="fesla-form-title" onCancel={event => { event.preventDefault(); close(); }} className="fixed top-4 right-4 bottom-auto left-auto m-auto max-h-[90dvh] w-[calc(100dvw-2rem)] max-w-3xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-2xl backdrop:bg-slate-950/50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 sm:inset-0">
+  return <CustomerDebtPaymentScope value={debtPayment}><dialog ref={dialogRef} dir={i18n.dir()} aria-labelledby="fesla-form-title" onCancel={event => { event.preventDefault(); close(); }} className="fixed top-4 right-4 bottom-auto left-auto m-auto max-h-[90dvh] w-[calc(100dvw-2rem)] max-w-3xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-2xl backdrop:bg-slate-950/50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 sm:inset-0">
     <header className="mb-5 flex items-center justify-between gap-3"><h2 id="fesla-form-title" className="text-xl font-bold">{garmentText(order ? "edit" : "add")}</h2><button type="button" disabled={saving} onClick={close} aria-label={t("dialog.close")} className="rounded-lg p-2 hover:bg-slate-100 disabled:opacity-50 dark:hover:bg-slate-800"><IoCloseOutline size={24} /></button></header>
     <form noValidate onSubmit={submit} className="space-y-5">
       <TailoringClientPicker token={token} value={data.clientId} disabled={saving} error={fields.clientId} onChange={client => patch(client ? { clientId: client._id, clientName: client.name, phone: client.phone, registerClient: false } : { clientId: "", deliverOnCredit: false, registerClient: false })} />
@@ -167,5 +170,5 @@ export default function TailoringOrderForm({ order, garmentType: sectionType = "
       {error && <div role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700 dark:bg-rose-950/30 dark:text-rose-300">{t(`fesla.errors.${error}`)}{["fabricNotFound", "fabricPriceMissing", "fabricPriceChanged", "fabricStockUnavailable", "insufficientFabricStock"].includes(error) && <button type="button" disabled={saving} onClick={reloadFabrics} className="ms-2 font-bold underline">{t("fabrics.reloadStock")}</button>}</div>}
       <footer className="flex flex-wrap justify-end gap-3"><button type="button" disabled={saving} onClick={close} className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-bold dark:border-slate-700">{t("common.cancel")}</button><button type="submit" disabled={saving || cameraBusy || trousers && !order && (costState.loading || costState.error)} className="rounded-xl bg-primary-600 px-5 py-3 text-sm font-bold text-white hover:bg-primary-700 disabled:opacity-50">{t(saving ? "common.loading" : "fesla.save")}</button></footer>
     </form>
-  </dialog>{settingsEditor && <DjellabaSettingsDialog garmentType={garmentType} token={token} onClose={() => setSettingsEditor(false)} onSaved={() => { setSettingsEditor(false); setCostAttempt(value => value + 1); setFields({}); setError(""); }} />}</>;
+  </dialog>{settingsEditor && <DjellabaSettingsDialog garmentType={garmentType} token={token} onClose={() => setSettingsEditor(false)} onSaved={() => { setSettingsEditor(false); setCostAttempt(value => value + 1); setFields({}); setError(""); }} />}</CustomerDebtPaymentScope>;
 }

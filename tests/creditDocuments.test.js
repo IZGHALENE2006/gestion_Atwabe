@@ -7,6 +7,7 @@ import UserCredit from "../BackEnd/models/userCidit.js";
 import Admin from "../BackEnd/models/AdminModel.js";
 import Employee from "../BackEnd/models/EmployeModele.js";
 import { creditDocument } from "../shared/creditDocuments.js";
+import { creditInvoiceBalances } from '../shared/creditInvoiceBalances.js';
 
 const owner="111111111111111111111111",otherOwner="222222222222222222222222";
 const admin={id:owner,role:"admin"},stranger={id:otherOwner,role:"admin"},previousSecret=process.env.JWT_SECRET;
@@ -67,9 +68,9 @@ test("invoice and payment retries never duplicate money or documents, even after
   assert.equal((await addLine(user,body)).status,200);assert.equal(f.records[0].produit.length,0);assert.equal(f.records[0].creditInvoices.length,1);
 });
 
-test("concurrent payments cannot overpay and decimal receipts reflect the actual committed balance",async t=>{
+test("concurrent payments preserve all money including customer advances and exact decimal receipts",async t=>{
   const f=setup(t),user=f.seed();await addLine(user,lineInput({Paiement:0}));
-  const tooMuch=await Promise.all([pay(user,{amount:600}),pay(user,{amount:600})]);assert.deepEqual(tooMuch.map(response=>response.status).sort(),[200,400]);assert.equal(f.records[0].Paye,600);assert.equal(f.records[0].paymentHistory.length,1);
+  const tooMuch=await Promise.all([pay(user,{amount:600}),pay(user,{amount:600})]);assert.deepEqual(tooMuch.map(response=>response.status).sort(),[200,200]);assert.equal(f.records[0].Paye,1200);assert.equal(f.records[0].paymentHistory.length,2);assert.equal(f.records[0].paymentHistory.at(-1).balanceSnapshot.remainingAfter,-200);
   const decimal=f.seed();await addLine(decimal,lineInput({prix:1,Quantite:1,Paiement:0}));
   const responses=await Promise.all([pay(decimal,{amount:0.1}),pay(decimal,{amount:0.2})]);assert.ok(responses.every(response=>response.status===200));
   const row=f.records.find(row=>String(row._id)===String(decimal._id));assert.equal(row.Paye,0.3);assert.equal(row.paymentHistory.at(-1).balanceSnapshot.remainingAfter,0.7);assert.equal(row.paymentHistory.length,2);
@@ -79,7 +80,7 @@ test("failed writes leave money and receipts unchanged, and ownership, roles and
   const f=setup(t),user=f.seed();await addLine(user,lineInput({Paiement:0}));f.controls.failSave=true;
   const body={amount:200,requestId:randomUUID()},failed=await pay(user,body);assert.equal(failed.status,500);assert.deepEqual(await failed.json(),{message:"creditSaveFailed"});assert.equal(f.records[0].Paye,0);assert.equal(f.records[0].paymentHistory.length,0);assert.equal((await pay(user,body)).status,200);
   for(const actor of [stranger,null,{id:owner,role:"Employe"}]){const response=await request(`/add-payment/${user._id}`,{body:{amount:100},actor});assert.ok([401,403,404].includes(response.status));}
-  assert.equal((await pay(user,{amount:0})).status,400);assert.equal((await pay(user,{amount:900})).status,400);assert.equal((await pay(user,{amount:1,requestId:"bad"})).status,400);assert.equal((await addLine(user,lineInput({Paiement:1001}))).status,400);
+  assert.equal((await pay(user,{amount:0})).status,400);assert.equal((await pay(user,{amount:900.001})).status,400);assert.equal((await pay(user,{amount:1,requestId:"bad"})).status,400);assert.equal((await addLine(user,lineInput({Paiement:1001}))).status,400);
 });
 
 test("old payments stay printable with a stable reference and clearly lack historical balances; reads do not rewrite them",async t=>{
@@ -91,6 +92,56 @@ test("old payments stay printable with a stable reference and clearly lack histo
 
 test("the model rejects inconsistent historical receipt balances",async t=>{
   const f=setup(t),user=f.seed();await addLine(user);const corrupt=new UserCredit(f.records[0].toObject());corrupt.paymentHistory[0].balanceSnapshot.remainingAfter=1;await assert.rejects(corrupt.validate());
+});
+
+test('a 300 payment against 200 debt leaves -100, funds later purchases and retains its original receipt', async t => {
+  const f = setup(t), user = f.seed();
+  await addLine(user, lineInput({ prix: 200, Quantite: 1, Paiement: 0 }));
+  const body = { amount: 300, requestId: randomUUID() };
+  const paid = await pay(user, body); assert.equal(paid.status, 200);
+  const result = await paid.json(); assert.equal(result.user.summary.remaining, -100); assert.equal(result.user.Paye, 300);
+  const receipt = creditDocument(result.user, { kind: 'payment', payment: result.user.paymentHistory[0] });
+  assert.equal(receipt.remainingBefore, 200); assert.equal(receipt.remaining, -100); assert.equal(receipt.amount, 300);
+  assert.equal(creditDocument(result.user).remaining, -100);
+  assert.equal((await pay(user, body)).status, 200); assert.equal(f.records[0].Paye, 300); assert.equal(f.records[0].paymentHistory.length, 1);
+  await addLine(user, lineInput({ prix: 60, Quantite: 1, Paiement: 0 }));
+  f.records[0].produit[1].Date = new Date(new Date(receipt.date).getTime() + 86400000);
+  assert.equal(creditInvoiceBalances(f.records[0]).get(f.records[0].produit[1].invoiceId).remaining, 0);
+  let current = await (await request('/get/' + user._id)).json(); assert.equal(current.summary.remaining, -40);
+  await addLine(user, lineInput({ prix: 90, Quantite: 1, Paiement: 10 }));
+  f.records[0].produit[2].Date = new Date(new Date(receipt.date).getTime() + 172800000);
+  assert.equal(creditInvoiceBalances(f.records[0]).get(f.records[0].produit[2].invoiceId).remaining, 40);
+  current = await (await request('/get/' + user._id)).json(); assert.equal(current.summary.remaining, 40);
+  assert.deepEqual(creditDocument(current, { kind: 'payment', payment: current.paymentHistory[0] }), receipt);
+  for (const index of [2, 1]) assert.equal((await request('/DeleteProduct/' + user._id + '/' + f.records[0].produit[index].id, { method: 'DELETE' })).status, 200);
+  current = await (await request('/get/' + user._id)).json(); assert.equal(current.summary.remaining, -100);
+  assert.equal((await request('/DeleteProduct/' + user._id + '/' + current.produit[0].id, { method: 'DELETE' })).status, 200);
+  current = await (await request('/get/' + user._id)).json(); assert.equal(current.summary.remaining, -300); assert.equal(current.Paye, 300);
+});
+
+test('an advance can be recorded before purchases, while invalid amounts never write money', async t => {
+  const f = setup(t), user = f.seed();
+  for (const amount of [0, -1, true, {}, '1e20', '10.001', 1e20]) assert.equal((await pay(user, { amount })).status, 400);
+  assert.equal(f.records[0].Paye, 0); assert.equal(f.records[0].paymentHistory.length, 0);
+  const response = await pay(user, { amount: '١٠٠٫٢٥' }); assert.equal(response.status, 200);
+  const current = (await response.json()).user; assert.equal(current.summary.remaining, -100.25);
+  await addLine(user, lineInput({ prix: 70.25, Quantite: 1, Paiement: 0 }));
+  assert.equal((await (await request('/get/' + user._id)).json()).summary.remaining, -30);
+});
+
+test('signed receipts preserve validation and reprinting of old zero-clamped receipt snapshots', async t => {
+  const f = setup(t), user = f.seed({ Total: 200, Paye: 300, paymentHistory: [{ id: 'legacy-receipt', amount: 300, Date: new Date('2026-01-01'), balanceSnapshot: { total: 200, paidBefore: 0, paidAfter: 300, remainingBefore: 200, remainingAfter: 0, customer: { name: 'فاطمة' } } }] });
+  const original = JSON.parse(JSON.stringify(user.toObject()));
+  const before = creditDocument(original, { kind: 'payment', payment: original.paymentHistory[0] });
+  const response = await pay(user, { amount: 25 }); assert.equal(response.status, 200);
+  const current = (await response.json()).user; assert.equal(current.summary.remaining, -125);
+  assert.equal(current.paymentHistory[0].balanceSnapshot.version, undefined);
+  assert.deepEqual(creditDocument(current, { kind: 'payment', payment: current.paymentHistory[0] }), before);
+  assert.equal(current.paymentHistory[1].balanceSnapshot.version, 2); assert.equal(current.paymentHistory[1].balanceSnapshot.remainingAfter, -125);
+  const invalid = new UserCredit(f.records[0].toObject()); invalid.paymentHistory[1].balanceSnapshot.remainingAfter = 0; await assert.rejects(invalid.validate());
+  assert.equal((await addLine(user, lineInput({ prix: 50, Quantite: 1, Paiement: 0 }))).status, 201);
+  assert.equal(creditInvoiceBalances(f.records[0]).get(f.records[0].produit[0].invoiceId).remaining, 0);
+  assert.equal((await (await request('/get/' + user._id)).json()).summary.remaining, -75);
 });
 
 test("a legacy purchase never matches an unrelated stored invoice with no computed reference",()=>{

@@ -38,7 +38,7 @@ export default function TailoringWhatsAppDialog({ order, document: snapshot, onC
   const ready = !data || !loading && !error && Boolean(pdf?.file);
   const whatsapp = message.trim() ? creditWhatsAppUrl(phone, message) : '';
   const allowed = ready && Boolean(whatsapp) && !sharing;
-  const title = t('fesla.whatsapp.' + (data ? data.kind === 'payment' ? 'paymentAction' : 'orderAction' : 'notifyAction'));
+  const title = t('fesla.whatsapp.' + (data ? data.kind === 'cancellation' ? 'cancellationAction' : data.kind === 'payment' ? 'paymentAction' : 'orderAction' : 'notifyAction'));
   const download = () => { if (ready && pdf?.file) { downloadRef.current.click(); setDownloaded(true); } };
   const share = async () => {
     if (!allowed || sharingRef.current || !canShareCreditFile(navigator, pdf?.file)) return;

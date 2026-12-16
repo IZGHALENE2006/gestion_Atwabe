@@ -14,6 +14,8 @@ export function employeeCanRequest(user, method, rawPath, input) {
     const query = new URL(String(rawPath), 'http://local').searchParams;
     return read && canReadCustomerLinks('Employe', user, query.get('source'), query.get('context'));
   }
+  if (path === '/customer-debt/payment-options') return read && can('credit', 'payment');
+  if (path === '/customer-debt/payments') return method === 'POST' && can('credit', 'payment');
   if (path === '/customer-debt') return read && ['client', 'credit', 'order'].some(kind => canCheckCustomerDebt('Employe', user, kind));
   if (path === "/user/getme" || path === "/api/admin/updatepassword") return true;
   if (path.startsWith("/employe") || path.startsWith("/api/admin") || path.startsWith("/fournisseur")) return false;

@@ -11,10 +11,15 @@ const item = new mongoose.Schema({
 }, { _id: false });
 export const tailoringReceiptSchema = new mongoose.Schema({
   adjustments: { type: tailoringAdjustmentsSchema },
-  kind: { type: String, enum: ['order', 'payment'], required: true }, reference: { type: String, required: true },
+  kind: { type: String, enum: ['order', 'payment', 'cancellation'], required: true }, reference: { type: String, required: true },
+  refundAmount: { ...money, required: function () { return this.kind === 'cancellation'; } }, refundRecipient: String, refundConfirmed: Boolean,
   orderBarcode: { type: String, required: true }, issuedAt: { type: Date, required: true }, historical: { type: Boolean, required: true },
   garmentType: { type: String, enum: TAILORING_GARMENT_TYPES, required: true }, clientName: { type: String, required: true }, phone: { type: String, required: true },
   orderDate: { type: String, required: true }, readyDate: { type: String, required: true },
   totalPrice: { ...money }, paidAmount: { ...money }, remainingAmount: { ...money }, paymentAmount: { ...money, required: function () { return this.kind === 'payment'; } },
   items: { type: [item], required: true },
 }, { _id: false });
+
+tailoringReceiptSchema.pre('validate', function () {
+  if (this.kind === 'cancellation' && (this.refundConfirmed !== true || tailoringMoneyCents(this.refundAmount) !== tailoringMoneyCents(this.paidAmount) || this.refundRecipient !== this.clientName)) this.invalidate('refundAmount', 'Cancellation refunds the full paid amount to the saved order owner');
+});

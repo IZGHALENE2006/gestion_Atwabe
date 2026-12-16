@@ -95,12 +95,13 @@ test('order payments and general credit payments share one live balance without 
 test('competing payments cannot overpay or leave a partial ledger entry',async t=>{
  const f=setup(t,{oldAccount:false}),made=await create(f.input());const results=await Promise.all([pay(made.value,200),pay(made.value,200)]);assert.deepEqual(results.map(r=>r.status).sort(),[200,400]);assert.equal(f.account().Paye,450);assert.equal(creditInvoiceBalances(f.account()).get(made.value._id).remaining,50);
 });
-test('cancelled delivered credit keeps payment history, voids only the unpaid debt and preserves the original invoice',async t=>{
+test('cancelled delivered credit refunds all paid money, removes the order debt and preserves historical invoices and receipts',async t=>{
  const f=setup(t),made=await create(f.input());await pay(made.value,50);const current=(await list()).value.orders[0];
  const cancelled=await request('/tailoring-orders/'+current._id+'/cancel',{version:current.__v});assert.equal(cancelled.status,200,JSON.stringify(cancelled.value));assert.ok(cancelled.value.cancelledAt);assert.equal(cancelled.value.creditDelivery.remainingAmount,0);assert.equal(cancelled.value.paidAmount,300);
- assert.equal(f.account().Total,600);assert.equal(f.account().Paye,400);assert.equal(f.account().creditInvoices[0].total,500);assert.ok(f.account().creditInvoices[0].cancelledAt);assert.equal(f.account().paymentHistory.length,2);
+ assert.equal(f.account().Total,300);assert.equal(f.account().Paye,100);assert.equal(f.account().creditInvoices[0].total,500);assert.ok(f.account().creditInvoices[0].cancelledAt);assert.equal(f.account().paymentHistory.length,2);
+ assert.equal(cancelled.value.cancellationReceipt.refundAmount,300);assert.equal(cancelled.value.cancellationReceipt.refundRecipient,'فاطمة');assert.equal(f.account().creditInvoices[0].refundedAmount,300);
  assert.ok(creditDocument(f.account(),{kind:'invoice',line:{invoiceId:current._id}}).cancelledAt);
- assert.equal((await request('/tailoring-orders/'+current._id+'/cancel',{version:current.__v})).status,200);assert.equal(f.account().Total,600);
+ assert.equal((await request('/tailoring-orders/'+current._id+'/cancel',{version:current.__v})).status,200);assert.equal(f.account().Total,300);
 });
 test('linked financial data cannot be edited or deleted through unrelated credit actions',async t=>{
  const f=setup(t),made=await create(f.input());
@@ -140,4 +141,16 @@ test('payments received before delivery retain their original receipts and remai
  const partial=await pay(made.value,100,requestId);assert.equal(partial.status,200);const receipt=partial.value.paymentReceipt;
  const delivered=await request('/tailoring-orders/'+made.value._id+'/deliver',{version:partial.value.__v,clientId,deliverOnCredit:true});assert.equal(delivered.status,200);assert.equal(delivered.value.addedPayments.length,1);assert.deepEqual(delivered.value.addedPayments[0],receipt);assert.equal(f.account().Paye,200);
  const retry=await pay(delivered.value,100,requestId);assert.equal(retry.status,200);assert.deepEqual(retry.value.paymentReceipt,receipt);assert.equal(f.account().Paye,200);assert.equal(f.account().creditInvoices.length,1);
+});
+
+test('a cancellation retry freezes the actual full refund after a ledger outage and an intervening credit payment', async t => {
+ const f=setup(t),made=await create(f.input()),order=made.value;
+ f.faults.creditBefore=true;
+ const failed=await request('/tailoring-orders/'+order._id+'/cancel',{version:order.__v});assert.equal(failed.status,500);
+ const cancelledAt=f.orders.get(order._id).cancelledAt.toISOString();
+ const account=f.account();account.Paye+=25;account.paymentHistory.push({id:'intervening-payment',amount:25,source:'payment',invoiceId:order._id,Date:new Date()});
+ const retried=await request('/tailoring-orders/'+order._id+'/cancel',{version:order.__v});assert.equal(retried.status,200,JSON.stringify(retried.value));
+ assert.equal(retried.value.cancellationReceipt.refundAmount,275);assert.equal(retried.value.cancellationReceipt.paidAmount,275);assert.equal(retried.value.cancellationReceipt.issuedAt,cancelledAt);
+ assert.equal(f.account().Paye,100);assert.equal(f.account().Total,300);
+ const again=await request('/tailoring-orders/'+order._id+'/cancel',{version:order.__v});assert.equal(again.status,200);assert.deepEqual(again.value.cancellationReceipt,retried.value.cancellationReceipt);assert.equal(f.account().Paye,100);
 });

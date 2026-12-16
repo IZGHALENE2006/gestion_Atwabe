@@ -1,3 +1,4 @@
+import CustomerDebtPaymentManager from './composent/Clients/CustomerDebtPaymentManager.jsx';
 import EmployeePayrollPage from './composent/employe/EmployeePayrollPage.jsx';
 
 import './App.css'
@@ -91,7 +92,7 @@ const toggleLanguage = () => {
   <button type="button" onClick={toggleTheme} data-toggle-theme aria-label={theme === "light" ? t("theme.darkMode") : t("theme.lightMode")} title={theme === "light" ? t("theme.darkMode") : t("theme.lightMode")} className="app-theme-control">{theme === "light" ? <LuMoon size={19} /> : <LuSun size={19} />}</button>
 </div>
 
-        <Routes>
+        <CustomerDebtPaymentManager /><Routes>
         <Route path='/' element={<Landing/>}/>
         <Route path='/LoginChoise' element={<LoginChoise/>}/>
         <Route path='/RegisterAdmin' element={<RegesterAdmin/>}/>

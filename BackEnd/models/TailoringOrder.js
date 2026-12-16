@@ -159,6 +159,7 @@ const schema = new mongoose.Schema({
   }, { _id: false })], default: undefined },
   cancelledAt: { type: Date },
   cancelledBy: { type: actorSchema },
+  cancellationReceipt: { type: tailoringReceiptSchema },
   paymentReceipts: { type: [paymentReceiptSchema], default: [] },
   customerReceipt: { type: tailoringReceiptSchema, immutable: true },
   items: { type: [itemSchema], default: undefined },

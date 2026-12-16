@@ -1,3 +1,5 @@
+import CustomerDebtPaymentScope from '../Clients/CustomerDebtPaymentScope.jsx';
+import useCustomerDebtPayment from '../Clients/useCustomerDebtPayment.js';
 import { tailoringDeliveredLineIds, tailoringSelectionFinancials } from '../../../shared/tailoringDelivery.js';
 import { tailoringOrderItems, tailoringGarmentType } from '../../../shared/tailoring.js';
 import { createRequestId } from '../../../shared/requestId.js';
@@ -46,6 +48,7 @@ export default function TailoringOrderActionDialog({ order, mode, token, onClose
     catch { if (dialogRef.current?.open) setError("loadFailed"); }
     finally { busyRef.current = false; if (dialogRef.current?.open) setBusy(false); }
   };
+  const debtPayment = useCustomerDebtPayment({ kind: "order", id: cancelling ? undefined : order._id, currentAmount: amount, token });
   const submit = async event => {
     event.preventDefault();
     if (busyRef.current) return;
@@ -56,21 +59,21 @@ export default function TailoringOrderActionDialog({ order, mode, token, onClose
     if ((payment || delivery) && (submissionRef.current?.cents !== cents || submissionRef.current?.deliverOnCredit !== deliverOnCredit || submissionRef.current?.selectedKey !== selectedKey)) submissionRef.current = { cents, deliverOnCredit, selectedKey, requestId: createRequestId() };
     busyRef.current = true; setBusy(true); setError("");
     try {
-      const updated = payment ? await addTailoringPayment(order, amount, submissionRef.current.requestId, token) : cancelling ? await cancelTailoringOrder(order, token) : await deliverTailoringOrder(order, token, { lineIds: selectedIds, deliverOnCredit, paymentAmount: amount, requestId: submissionRef.current.requestId });
+      const updated = await debtPayment.run(async () => payment ? await addTailoringPayment(order, amount, submissionRef.current.requestId, token) : cancelling ? await cancelTailoringOrder(order, token) : await deliverTailoringOrder(order, token, { lineIds: selectedIds, deliverOnCredit, paymentAmount: amount, requestId: submissionRef.current.requestId }));
       if (dialogRef.current?.open) { dialogRef.current.close(); onSaved(updated); }
     } catch (failure) {
       if (dialogRef.current?.open) {
-        const message = failure.response?.data?.message;
+        const message = failure.response?.data?.message || failure.message;
         const code = !payment && !cancelling && message === "chooseCreditClient" ? "creditClientUnavailable" : message;
-        setError(["chooseDeliveryPieces", "piecesAlreadyDelivered", "partiallyDeliveredLocked", "creditOwnerFixed", "creditOwnerAmbiguous", "creditClientRegistrationForbidden", "creditClientRegistrationInvalid", "creditClientUnavailable", "creditDepositRequired", "chooseCreditClient", "creditCustomerAmbiguous", "creditAccountUnavailable", "invalidPayment", "invalidDeliveryPayment", "paymentExceedsRemaining", "invalidRequest", "requestConflict", "notFound", "forbidden", "conflict", "orderCancelled", "orderNotDelivered", "fabricStockUnavailable", "fabricStockReturnLimit", "sfifaStockUnavailable", "sfifaStockReturnLimit"].includes(code) ? code : "saveFailed");
+        setError(["customerDebtOptionsLoading", "customerDebtOptionsFailed", "customerDebtInvalidAmount", "chooseDeliveryPieces", "piecesAlreadyDelivered", "partiallyDeliveredLocked", "creditOwnerFixed", "creditOwnerAmbiguous", "creditClientRegistrationForbidden", "creditClientRegistrationInvalid", "creditClientUnavailable", "creditDepositRequired", "chooseCreditClient", "creditCustomerAmbiguous", "creditAccountUnavailable", "invalidPayment", "invalidDeliveryPayment", "paymentExceedsRemaining", "invalidRequest", "requestConflict", "notFound", "forbidden", "conflict", "orderCancelled", "orderNotDelivered", "fabricStockUnavailable", "fabricStockReturnLimit", "sfifaStockUnavailable", "sfifaStockReturnLimit"].includes(code) ? code : "saveFailed");
       }
     } finally { busyRef.current = false; if (dialogRef.current?.open) setBusy(false); }
   };
-  return <dialog ref={dialogRef} dir={i18n.dir()} className={"fesla-action-dialog" + (delivery ? " fesla-piece-delivery-dialog" : "")} aria-labelledby="tailoring-action-title" onCancel={event => { event.preventDefault(); close(); }}>
+  return <CustomerDebtPaymentScope value={debtPayment}><dialog ref={dialogRef} dir={i18n.dir()} className={"fesla-action-dialog" + (delivery ? " fesla-piece-delivery-dialog" : "")} aria-labelledby="tailoring-action-title" onCancel={event => { event.preventDefault(); close(); }}>
     <header><h2 id="tailoring-action-title">{t(payment ? "fesla.addPayment" : cancelling ? "fesla.cancellation.action" : "fesla.completeAndDeliver")}</h2><button type="button" disabled={busy} onClick={close} aria-label={t("dialog.close")}><IoCloseOutline size={23} /></button></header>
     <form noValidate onSubmit={submit}>
       <div className="tailoring-delivery-owner" data-tailoring-order-owner><p dir="auto" className="fesla-action-client">{order.clientName}</p><bdi dir="ltr">{order.phone}</bdi>{!payment && !cancelling && <small>{t("tailoringCredit.orderOwnerLabel")}</small>}</div>
-      {delivery && <CustomerDebtNotice kind="order" id={order._id} token={token} />}
+      {!cancelling && <CustomerDebtNotice kind="order" id={order._id} token={token} />}
       <dl className="fesla-action-summary">{["totalPrice", "paidAmount", "remainingAmount"].map(key => <div key={key}><dt>{t(`fesla.${key}`)}</dt><dd><bdi>{money(key === "remainingAmount" ? remaining : order[key] ?? 0)} {t("fesla.currency")}</bdi></dd></div>)}</dl>
       {payment ? <div className="fesla-payment-input"><label htmlFor="fesla-payment-amount">{t("fesla.paymentAmount")} ({t("fesla.currency")})</label><input id="fesla-payment-amount" type="text" inputMode="decimal" dir="ltr" value={amount} onChange={event => { setAmount(event.target.value); setError(""); }} disabled={busy} maxLength={12} placeholder="0.00" required aria-invalid={Boolean(error)} aria-describedby={error ? "fesla-action-error" : undefined} /><p aria-live="polite">{t("fesla.remainingAfterPayment")}: <bdi>{money(afterPayment)} {t("fesla.currency")}</bdi></p></div> : <p className={cancelling ? "fesla-cancellation-notice" : "fesla-delivery-hint"}>{t(cancelling ? (order.deliveryBatches?.length && !order.deliveredAt ? "fesla.partialDelivery.cancelHint" : (order.fabricStock || order.sfifaStock) ? order.deliveredAt ? "fesla.stockSfifa.cancelAfterDelivery" : "fesla.stockSfifa.cancelBeforeDelivery" : "fesla.cancellation.confirm") : "fesla.deliveryHint")}</p>}
       {delivery && <fieldset className="fesla-delivery-picker" disabled={busy} data-delivery-picker><legend>{t('fesla.partialDelivery.choose')}</legend>
@@ -94,9 +97,10 @@ export default function TailoringOrderActionDialog({ order, mode, token, onClose
       </div>}
       {delivery && !order.creditDelivery && operations.creditDelivery && remaining > 0 && <TailoringCreditChoice checked={deliverOnCredit} disabled={busy} useOrderClient debtAmount={afterPayment} onChange={value => { setDeliverOnCredit(value); if (operations.payment) setAmount(value ? "0" : String(selectionDue(selectedIds))); setError(""); }} />}
       {delivery && (deliverOnCredit || order.creditDelivery) && selectedIds.length + delivered.size < items.length && <p className="fesla-delivery-hint">{t('fesla.partialDelivery.creditHint')}</p>}
+      {cancelling && <p className="tailoring-cancellation-refund">{t("fesla.receipts.refundPrompt", { amount: money(order.paidAmount ?? 0), name: order.clientName })}</p>}
       {cancelling && order.creditDelivery && <p className="fesla-cancellation-notice">{t("tailoringCredit.cancelHint")}</p>}
       {error && <div id="fesla-action-error" role="alert" className="fesla-action-error"><p>{t(`fesla.errors.${error}`)}</p>{["conflict", "loadFailed", "requestConflict"].includes(error) && <button type="button" disabled={busy} onClick={reload}>{t("fesla.reloadOrder")}</button>}</div>}
       <footer><button type="button" disabled={busy} onClick={close}>{t("common.cancel")}</button><button type="submit" data-confirm-tailoring-action disabled={busy || (payment && remaining === 0) || (delivery && selectedIds.length === 0)} className={payment ? "fesla-payment-button" : cancelling ? "fesla-cancel-button" : "fesla-deliver-button"}>{payment ? <IoCashOutline size={20} aria-hidden="true" /> : cancelling ? <IoBanOutline size={20} aria-hidden="true" /> : <IoCheckmarkCircleOutline size={20} aria-hidden="true" />}{t(busy ? "common.loading" : payment ? "fesla.recordPayment" : cancelling ? "fesla.cancellation.action" : deliverOnCredit ? "tailoringCredit.confirmDelivery" : "fesla.completeAndDeliver")}</button></footer>
     </form>
-  </dialog>;
+  </dialog></CustomerDebtPaymentScope>;
 }

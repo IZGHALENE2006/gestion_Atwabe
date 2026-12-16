@@ -13,6 +13,7 @@ export function publicTailoringReceipt(receipt) {
     orderDate: receipt.orderDate, readyDate: receipt.readyDate,
     totalPrice: receipt.totalPrice, paidAmount: receipt.paidAmount, remainingAmount: receipt.remainingAmount,
     ...(receipt.kind === 'payment' ? { paymentAmount: receipt.paymentAmount } : {}),
+    ...(receipt.kind === 'cancellation' ? { refundAmount: receipt.refundAmount ?? null, refundRecipient: receipt.refundRecipient || receipt.clientName, refundConfirmed: receipt.refundConfirmed === true } : {}),
     items: receipt.items.map((item, index) => ({
       ...(item.pricing ? { pricing: publicTailoringItemPricing(item.pricing) } : {}),
       number: index + 1, price: item.price, fabricSource: item.fabricSource,
@@ -25,7 +26,7 @@ export function publicTailoringReceipt(receipt) {
   };
 }
 
-export function createTailoringReceipt(order, { kind = 'order', reference, issuedAt = order.createdAt || order.orderDate, paymentAmount, historical = true } = {}) {
+export function createTailoringReceipt(order, { kind = 'order', reference, issuedAt = order.createdAt || order.orderDate, paymentAmount, refundAmount, refundConfirmed = false, historical = true } = {}) {
   const barcode = tailoringOrderBarcode(order);
   const totalPrice = (tailoringMoneyCents(order.totalPrice ?? 0) ?? 0) / 100;
   const paidAmount = (tailoringMoneyCents(order.paidAmount ?? 0) ?? 0) / 100;
@@ -35,6 +36,7 @@ export function createTailoringReceipt(order, { kind = 'order', reference, issue
     garmentType: tailoringGarmentType(order), clientName: order.clientName, phone: order.phone,
     orderDate: order.orderDate, readyDate: order.readyDate,
     totalPrice, paidAmount, remainingAmount: tailoringRemainingAmount(totalPrice, paidAmount), paymentAmount,
+    ...(kind === 'cancellation' ? { refundAmount, refundRecipient: order.clientName, refundConfirmed } : {}),
     items: tailoringOrderItems(order),
   });
 }
@@ -46,3 +48,7 @@ export const tailoringOrderReceipt = order => order.customerReceipt
 export const tailoringPaymentReceipt = (order, payment) => payment.document
   ? publicTailoringReceipt(payment.document)
   : createTailoringReceipt(order, { kind: 'payment', reference: payment.reference, issuedAt: payment.paidAt, paymentAmount: payment.amount, historical: false });
+
+export const tailoringCancellationReceipt = order => order.cancellationReceipt
+  ? publicTailoringReceipt(order.cancellationReceipt)
+  : createTailoringReceipt(order, { kind: 'cancellation', reference: tailoringOrderBarcode(order) + '-C', issuedAt: order.cancelledAt, historical: false });

@@ -144,7 +144,8 @@ export default function UserCreditDetails() {
           <p className="text-primary-100 text-[10px] font-black uppercase tracking-widest mb-2">
             {t("creditDetails.remaining")}
           </p>
-          <h3 className="text-3xl font-black">{formatMoney(summary.remaining)}</h3>
+          <h3 className="text-3xl font-black" data-credit-account-balance data-value={summary.remaining}><bdi>{formatMoney(summary.remaining)}</bdi></h3>
+          {summary.remaining < 0 && <p className="mt-3 text-sm font-bold">{t('creditDocuments.advanceNote', { amount: formatMoney(-summary.remaining) })}</p>}
         </div>
 
         <div className="bg-white dark:bg-slate-900 p-6 rounded-[2rem] border border-slate-200 dark:border-slate-800 shadow-sm">

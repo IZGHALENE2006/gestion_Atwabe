@@ -18,7 +18,7 @@ export async function createTailoringReceiptPDF(snapshot, settings, { t, rtl, lo
   };
   const table = { ...base, theme: 'grid', rowPageBreak: 'avoid', styles: { ...base.styles, fontSize: 11, cellPadding: 2.5, textColor: [28, 47, 70], lineColor: [214, 225, 237], lineWidth: 0.2 }, headStyles: { ...base.headStyles, fillColor: [37, 83, 158], textColor: [255, 255, 255] } };
   const plain = { ...table, theme: 'plain', styles: { ...table.styles, lineWidth: 0, cellPadding: 1.2 } };
-  const payment = data.kind === 'payment', title = t('fesla.receipts.' + (payment ? 'paymentTitle' : 'orderTitle'));
+  const cancelled = data.kind === 'cancellation', payment = data.kind === 'payment', title = t('fesla.receipts.' + (cancelled ? 'cancellationTitle' : payment ? 'paymentTitle' : 'orderTitle'));
   autoTable(doc, { ...plain, startY: 14, body: [
     [config.visibility.shopName && config.shopName || t('fesla.receipts.shopFallback')],
     ...(['address', 'phone'].filter(key => config.visibility[key] && config[key]).map(key => [key === 'phone' ? pdfLtr(config[key]) : config[key]])),
@@ -29,7 +29,7 @@ export async function createTailoringReceiptPDF(snapshot, settings, { t, rtl, lo
     [t('fesla.receipts.orderKind') + ': ' + t('fesla.garmentTypes.' + data.garmentType) + ' (' + data.items.length + ')'],
     [t('fesla.orderDate') + ': ' + date(data.orderDate) + '   |   ' + t('fesla.readyDate') + ': ' + date(data.readyDate)],
   ], styles: { ...plain.styles, fillColor: [239, 246, 255], cellPadding: 2 } });
-  if (!payment) autoTable(doc, { ...table, startY: doc.lastAutoTable.finalY + 7,
+  if (!payment && !cancelled) autoTable(doc, { ...table, startY: doc.lastAutoTable.finalY + 7,
     head: [order(['item', 'fabric', 'price'].map(key => t('fesla.receipts.' + key)))],
     body: data.items.map(item => order([
       [t('fesla.receipts.item') + ' ' + item.number, item.trouserType && t('fesla.trouserTypes.' + item.trouserType), item.shirtType, item.pricing?.fourFille && pdfLtr('4fille +' + money(item.pricing.fourFilleAmount))].filter(Boolean).join('\n'),
@@ -41,7 +41,7 @@ export async function createTailoringReceiptPDF(snapshot, settings, { t, rtl, lo
       money(item.price) + (item.pricing?.discountAmount > 0 ? '\n' + t('fesla.adjustments.pieceDiscount') + ': ' + money(item.pricing.discountAmount) : ''),
     ])), columnStyles: { [rtl ? 2 : 0]: { cellWidth: 32 }, [rtl ? 0 : 2]: { cellWidth: 45 } }, alternateRowStyles: { fillColor: [248, 250, 253] },
   });
-  const rows = payment ? [['totalPrice', data.totalPrice], ['received', data.paymentAmount], [data.historical ? 'paidAfter' : 'currentPaid', data.paidAmount], [data.historical ? 'remainingAfter' : 'currentRemaining', data.remainingAmount]] : [
+  const rows = cancelled ? [['paidAmount', data.paidAmount], ['refunded', data.refundAmount]] : payment ? [['totalPrice', data.totalPrice], ['received', data.paymentAmount], [data.historical ? 'paidAfter' : 'currentPaid', data.paidAmount], [data.historical ? 'remainingAfter' : 'currentRemaining', data.remainingAmount]] : [
     ...(data.adjustments ? [['subtotal', data.adjustments.subtotal], ['orderDiscount', data.adjustments.discountAmount]] : []),
     ['totalPrice', data.totalPrice], ['paidAmount', data.paidAmount], ['remainingAmount', data.remainingAmount],
   ];
@@ -50,6 +50,7 @@ export async function createTailoringReceiptPDF(snapshot, settings, { t, rtl, lo
     body: rows.map(([key, value]) => order([label(key), money(value)])),
     didParseCell: cell => { if (cell.row.index === rows.length - 1) { cell.cell.styles.fillColor = [223, 243, 233]; cell.cell.styles.fontStyle = 'bold'; cell.cell.styles.textColor = [14, 100, 68]; } },
   });
+  if (cancelled) autoTable(doc, { ...plain, startY: doc.lastAutoTable.finalY + 5, body: [[t(data.refundConfirmed ? data.refundAmount > 0 ? 'fesla.receipts.refundConfirmation' : 'fesla.receipts.noRefund' : 'fesla.receipts.refundUnrecorded', { name: data.refundRecipient })]], styles: { ...plain.styles, fontStyle: 'bold', textColor: [153, 27, 27] } });
   if (!data.historical || config.visibility.footer && config.footer) autoTable(doc, { ...plain, startY: doc.lastAutoTable.finalY + 5, body: [
     ...(!data.historical ? [[t('fesla.receipts.currentBalanceNote')]] : []), ...(config.visibility.footer && config.footer ? [[config.footer]] : []),
   ], styles: { ...plain.styles, fontSize: 10, textColor: [85, 103, 125] } });

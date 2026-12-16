@@ -1,3 +1,5 @@
+import CustomerDebtPaymentScope from '../Clients/CustomerDebtPaymentScope.jsx';
+import useCustomerDebtPayment from '../Clients/useCustomerDebtPayment.js';
 import { createRequestId } from '../../../shared/requestId.js';
 import { API_BASE_URL } from '../../config/api.js';
 import CustomerLinkPicker from '../Clients/CustomerLinkPicker.jsx';
@@ -46,6 +48,7 @@ export default function CheckoutDialog({ cart, total, discount, received, user, 
   }, [mode, creditAllowed, reload]);
   const close = () => { if (!locked) { dialogRef.current.close(); onClose(); } };
   const forgetPending = () => { sessionStorage.removeItem(storageKey); setPending(null); };
+  const debtPayment = useCustomerDebtPayment({ kind: customerMode === "client" ? "client" : "credit", id: mode === "credit" ? customerMode === "client" ? clientId : customerMode === "existing" ? customerId : undefined : undefined, currentAmount: paid });
   async function submit(event) {
     event.preventDefault();
     if (busyRef.current) return;
@@ -60,9 +63,11 @@ export default function CheckoutDialog({ cart, total, discount, received, user, 
         else setError(t("cashier.transactionError"));
       } else {
         const payload = pending || { requestId: createRequestId(), cart: snapshot.cart.map(({ id, batchId, qty, priceType, expectedUnitPrice }) => ({ id, batchId, qty, priceType, expectedUnitPrice })), discountType: snapshot.discount.type, discountValue: snapshot.discount.value, amountPaid: paid, ...(customerMode === "client" ? { clientId } : customerMode === "new" ? { newCustomer: customer } : { customerId }) };
-        sessionStorage.setItem(storageKey, JSON.stringify({ payload, snapshot }));
-        setPending(payload);
-        const result = await dispatch(addCreditVente(payload)).unwrap();
+        const result = await debtPayment.run(() => {
+          sessionStorage.setItem(storageKey, JSON.stringify({ payload, snapshot }));
+          setPending(payload);
+          return dispatch(addCreditVente(payload)).unwrap();
+        });
         forgetPending(); dialogRef.current.close(); onCreditSaved(result);
       }
     } catch (failure) {
@@ -71,7 +76,7 @@ export default function CheckoutDialog({ cart, total, discount, received, user, 
       setError(apiErrorMessage(failure?.message || failure, t, "creditCheckout.saveFailed"));
     } finally { busyRef.current = false; setBusy(false); }
   }
-  return <dialog ref={dialogRef} className="checkout-dialog" dir={i18n.dir()} aria-labelledby="checkout-title" onCancel={event => { event.preventDefault(); close(); }}>
+  return <CustomerDebtPaymentScope value={debtPayment}><dialog ref={dialogRef} className="checkout-dialog" dir={i18n.dir()} aria-labelledby="checkout-title" onCancel={event => { event.preventDefault(); close(); }}>
     <header><div><h2 id="checkout-title">{t(mode === "choose" ? "creditCheckout.title" : mode === "cash" ? "creditCheckout.cash" : "creditCheckout.credit")}</h2><p>{t("creditCheckout.subtitle")}</p></div><button type="button" disabled={locked} onClick={close} aria-label={t("common.close")}><IoCloseOutline size={24} /></button></header>
     <form onSubmit={submit}>
       <div className="checkout-body">
@@ -103,5 +108,5 @@ export default function CheckoutDialog({ cart, total, discount, received, user, 
       </div>
       <footer><button type="button" disabled={locked} onClick={mode === "choose" || mode === "credit" && !creditAllowed ? close : () => { setMode("choose"); setError(""); }}>{t(mode === "choose" ? "common.cancel" : "creditCheckout.back")}</button>{mode !== "choose" && <button type="submit" data-confirm-checkout disabled={busy || (mode === "credit" && (!creditAllowed || !pending && (invalidPaid || (customerMode === "existing" && (!customerId || loading || loadError)) || customerMode === "client" && !clientId)))}>{t(busy ? "creditCheckout.saving" : pending ? "creditCheckout.resume" : mode === "cash" ? "cashier.confirmSale" : "creditCheckout.confirmCredit")}</button>}</footer>
     </form>
-  </dialog>;
+  </dialog></CustomerDebtPaymentScope>;
 }

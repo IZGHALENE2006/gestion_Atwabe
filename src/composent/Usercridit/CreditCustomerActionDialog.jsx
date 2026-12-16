@@ -11,6 +11,8 @@ import useEmployeeOperations from '../../hooks/useEmployeeOperations.js';
 import { apiErrorMessage } from '../../i18n/apiErrors.js';
 import { AddCreditLine, AddCreditPayment, UpdateUserCridite } from '../../slices/SliceCridite.jsx';
 import { CREDIT_CUSTOMER_FIELDS, validateCreditCustomerProfile } from '../../../shared/creditCustomerProfile.js';
+import { tailoringMoneyCents } from '../../../shared/tailoring.js';
+import { normalizeCustomerDebtAmount } from '../../../shared/customerDebtPayments.js';
 import './creditDocuments.css';
 import './creditCustomerActions.css';
 
@@ -32,6 +34,8 @@ export default function CreditCustomerActionDialog({ userId, mode, onClose, onSa
   const close = () => { if (!savingRef.current) { dialogRef.current.close(); onClose(); } };
   const selectedProduct = products.rows.find(product => product._id === line.productId);
   const money = amount => new Intl.NumberFormat(i18n.language === 'ar' ? 'ar-MA' : 'fr-MA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount || 0);
+  const paymentCents = tailoringMoneyCents(payment.amount);
+  const balanceAfter = account.user && paymentCents !== null && paymentCents > 0 ? (Math.round(account.user.summary.remaining * 100) - paymentCents) / 100 : null;
 
   useEffect(() => { const dialog = dialogRef.current; dialog.showModal(); return () => dialog.close(); }, []);
   useEffect(() => {
@@ -77,10 +81,8 @@ export default function CreditCustomerActionDialog({ userId, mode, onClose, onSa
     try {
       if (mode === 'edit') payload = { ...validateCreditCustomerProfile(profile), version: account.user.__v ?? 0 };
       else if (mode === 'payment') {
-        const amount = Number(payment.amount);
-        if (!Number.isFinite(amount) || amount <= 0) throw Error(t('creditDetails.paymentGreaterThanZero'));
-        if (amount > account.user.summary.remaining) throw Error(t('errors.paymentExceeded', { amount: money(account.user.summary.remaining) }));
-        payload = { amount, note: payment.note.trim() };
+        if (paymentCents === null || paymentCents <= 0) throw Error(t('creditDetails.paymentGreaterThanZero'));
+        payload = { amount: paymentCents / 100, note: payment.note.trim() };
       } else {
         const stock = line.mode === 'stock';
         if (stock && (!selectedProduct || products.loading || products.error)) throw Error(t('creditDetails.chooseStockProduct'));
@@ -123,7 +125,9 @@ export default function CreditCustomerActionDialog({ userId, mode, onClose, onSa
           <div className="credit-customer-action-owner"><strong dir="auto" data-credit-action-owner>{account.user.name}</strong><span>{t('creditDetails.remaining')}: <bdi>{money(account.user.summary?.remaining)} {t('fesla.currency')}</bdi></span></div>
           <fieldset disabled={saving}>
             {mode === 'edit' ? <div className="credit-customer-action-grid">{CREDIT_CUSTOMER_FIELDS.map(key => <label key={key} htmlFor={'credit-profile-' + key}>{t('creditAddClient.' + ({ name: 'fullName', cin: 'idNumberCin', phone: 'phoneNumber', email: 'emailAddress' }[key]))}<input id={'credit-profile-' + key} data-credit-profile={key} required={key === 'name'} type={key === 'phone' ? 'tel' : key === 'email' ? 'email' : 'text'} dir={['phone', 'email', 'cin'].includes(key) ? 'ltr' : 'auto'} maxLength={key === 'name' ? 160 : key === 'email' ? 254 : 40} value={profile[key]} onChange={event => setProfile(current => ({ ...current, [key]: event.target.value }))} /></label>)}</div> : mode === 'payment' ? <>
-              <label htmlFor="credit-payment-amount">{t('creditDetails.amount')}<input id="credit-payment-amount" data-credit-payment-amount type="number" required min="0.01" max={account.user.summary?.remaining} step="0.01" value={payment.amount} onChange={event => setPayment(current => ({ ...current, amount: event.target.value }))} /></label>
+              <label htmlFor="credit-payment-amount">{t('creditDetails.amount')}<input id="credit-payment-amount" data-credit-payment-amount type="text" inputMode="decimal" dir="ltr" required maxLength={14} aria-describedby="credit-advance-hint" value={payment.amount} onChange={event => setPayment(current => ({ ...current, amount: normalizeCustomerDebtAmount(event.target.value) }))} /></label>
+              <p id="credit-advance-hint" className="credit-advance-hint">{t('creditDocuments.advanceHint')}</p>
+              {balanceAfter !== null && <div className={'credit-payment-balance-preview' + (balanceAfter < 0 ? ' is-advance' : '')}><span>{t('creditDocuments.remainingAfter')}</span><strong data-credit-payment-balance-after data-value={balanceAfter}><bdi>{money(balanceAfter)}</bdi> {t('fesla.currency')}</strong>{balanceAfter < 0 && <p data-credit-advance-preview>{t('creditDocuments.advanceNote', { amount: money(-balanceAfter) + ' ' + t('fesla.currency') })}</p>}</div>}
               <label htmlFor="credit-payment-note">{t('creditDetails.noteOptional')}<textarea id="credit-payment-note" value={payment.note} rows={3} onChange={event => setPayment(current => ({ ...current, note: event.target.value }))} /></label>
             </> : <>
               <div className="credit-customer-action-modes" role="group" aria-label={t('creditDetails.product')}>{['stock', 'manual'].map(value => <button type="button" key={value} data-credit-entry-mode={value} aria-pressed={line.mode === value} onClick={() => { setLineField('mode', value); setScanning(false); }}>{t(value === 'stock' ? 'creditDetails.fromStock' : 'creditDetails.manual')}</button>)}</div>

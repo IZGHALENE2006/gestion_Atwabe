@@ -1,3 +1,5 @@
+import CustomerDebtPaymentScope from '../Clients/CustomerDebtPaymentScope.jsx';
+import useCustomerDebtPayment from '../Clients/useCustomerDebtPayment.js';
 import { createRequestId } from '../../../shared/requestId.js';
 import CustomerLinkPicker from '../Clients/CustomerLinkPicker.jsx';
 import CustomerDebtNotice from '../Clients/CustomerDebtNotice.jsx';
@@ -8,6 +10,7 @@ import useEmployeeOperations from '../../hooks/useEmployeeOperations.js';
 import { validateFabricInvoice } from '../../../shared/fabricInvoices.js';
 import { loadFabricCreditSaleCustomers, sellFabricOnCredit, sellFabricPiece } from './fabricsApi.js';
 import { fabricInvoiceError } from './fabricInvoicesApi.js';
+import { apiErrorMessage } from '../../i18n/apiErrors.js';
 import '../La Caisse/checkout.css';
 
 export default function FabricSaleCheckoutDialog({ snapshot, recovery, storageKey, token, permissions, onClose, onSold }) {
@@ -38,6 +41,7 @@ export default function FabricSaleCheckoutDialog({ snapshot, recovery, storageKe
   }, [mode, token, creditAllowed, attempt]);
   const close = () => { if (!busyRef.current && (!pending || !allowed)) { dialog.current.close(); onClose(); } };
   const clearPending = () => { try { sessionStorage.removeItem(storageKey); } catch { /* The in-memory request remains usable. */ } setPending(null); };
+  const debtPayment = useCustomerDebtPayment({ kind: mode === "cash" || customerMode === "client" ? "client" : "credit", id: mode === "cash" ? snapshot.input.clientId : customerMode === "client" ? clientId : customerMode === "existing" ? customerId : undefined, currentAmount: mode === "cash" ? snapshot.total : paid, token });
   const submit = async event => {
     event.preventDefault();
     if (busyRef.current || !allowed) return;
@@ -54,27 +58,29 @@ export default function FabricSaleCheckoutDialog({ snapshot, recovery, storageKe
         } catch (failure) { setError(fabricInvoiceError(failure, t)); return; }
       } else operation = { mode, requestId };
     }
-    busyRef.current = true; setBusy(true); setError(''); setPending(operation);
-    // Persist the exact payload before sending so a lost response or refresh
-    // can only resume this sale, rather than create another debit or payment.
-    try { sessionStorage.setItem(storageKey, JSON.stringify({ snapshot, pending: operation })); } catch { /* Retry still uses the in-memory payload. */ }
+    busyRef.current = true; setBusy(true); setError('');
     try {
-      const result = operation.mode === 'credit' ? await sellFabricOnCredit(operation.body, token) : await sellFabricPiece(snapshot.match, snapshot.input, operation.requestId, token);
+      const result = await debtPayment.run(() => {
+        setPending(operation);
+        // Keep retries fixed only after the optional debt amount is valid.
+        try { sessionStorage.setItem(storageKey, JSON.stringify({ snapshot, pending: operation })); } catch { /* Retry still uses the in-memory payload. */ }
+        return operation.mode === 'credit' ? sellFabricOnCredit(operation.body, token) : sellFabricPiece(snapshot.match, snapshot.input, operation.requestId, token);
+      });
       clearPending(); onSold(result);
     } catch (failure) {
-      const status = failure.response?.status, code = failure.response?.data?.message;
+      const status = failure.response?.status || failure.status, code = failure.response?.data?.message || failure.message;
       if ([400, 401, 403, 404].includes(status) || status === 409 && ['invoiceCancelled', 'invoicePriceChanged', 'invoiceCustomerExists', 'insufficientMeters', 'notFound', 'conflict', 'clientUnavailable', 'customerLinkConflict', 'customerLinkAmbiguous'].includes(code)) clearPending();
-      setError(operation.mode === 'credit' ? fabricInvoiceError(failure, t) : t('fabrics.errors.' + code, { defaultValue: t('fabrics.errors.saleFailed') }));
+      setError(code?.startsWith('customerDebt') ? apiErrorMessage(code, t) : operation.mode === 'credit' ? fabricInvoiceError(failure, t) : t('fabrics.errors.' + code, { defaultValue: t('fabrics.errors.saleFailed') }));
     } finally { busyRef.current = false; setBusy(false); }
   };
-  return <dialog ref={dialog} className="checkout-dialog" dir={i18n.dir()} data-fabric-sale-checkout aria-labelledby="fabric-sale-checkout-title" onCancel={event => { event.preventDefault(); close(); }}>
+  return <CustomerDebtPaymentScope value={debtPayment}><dialog ref={dialog} className="checkout-dialog" dir={i18n.dir()} data-fabric-sale-checkout aria-labelledby="fabric-sale-checkout-title" onCancel={event => { event.preventDefault(); close(); }}>
     <header><div><h2 id="fabric-sale-checkout-title">{t(mode === 'choose' ? 'creditCheckout.title' : 'creditCheckout.' + mode)}</h2><p dir="auto">{snapshot.description}</p></div><button type="button" disabled={locked && allowed} onClick={close} aria-label={t('dialog.close')}><IoCloseOutline size={24} /></button></header>
     <form noValidate onSubmit={submit}><div className="checkout-body">
       <div className="checkout-summary"><div><span>{t('creditCheckout.total')}</span><strong data-fabric-checkout-total data-value={snapshot.total}>{money(snapshot.total)} {t('fesla.currency')}</strong></div>{mode === 'credit' && <div><span>{t('creditCheckout.remaining')}</span><strong data-fabric-checkout-remaining data-value={snapshot.total - (invalidPaid ? 0 : paid)}>{money(Math.max(0, snapshot.total - (invalidPaid ? 0 : paid)))} {t('fesla.currency')}</strong></div>}</div>
       <p className="checkout-muted" style={{ margin: '14px 0' }}><bdi>{snapshot.input.meters} {t('fabricInvoices.meter')}</bdi> · <bdi dir="ltr">{snapshot.match.piece.barcode}</bdi></p>
       {mode === 'choose' ? <div className="checkout-options"><button type="button" data-fabric-checkout-mode="cash" disabled={!permissions.sell} onClick={() => setMode('cash')}><IoCashOutline size={36} /><strong>{t('creditCheckout.cash')}</strong><span>{t('creditCheckout.cashHint')}</span></button><button type="button" data-fabric-checkout-mode="credit" disabled={!creditAllowed} onClick={() => setMode('credit')}><IoWalletOutline size={36} /><strong>{t('creditCheckout.credit')}</strong><span>{t(creditAllowed ? 'creditCheckout.creditHint' : 'creditAudit.accessDenied')}</span></button></div> : <>
         {pending && <p role="status" className="checkout-notice">{t(busy ? 'creditCheckout.saving' : 'creditCheckout.pending')}</p>}
-        {mode === 'cash' ? <p className="checkout-muted">{t('creditCheckout.cashHint')}</p> : <fieldset disabled={locked} className="checkout-fields">
+        {mode === 'cash' ? <><p className="checkout-muted">{t('creditCheckout.cashHint')}</p><CustomerDebtNotice id={snapshot.input.clientId} token={token} /></> : <fieldset disabled={locked} className="checkout-fields">
           <div className="checkout-customer-tabs"><button type="button" data-credit-client-mode aria-pressed={customerMode === 'client'} onClick={() => setCustomerMode('client')}>{t('customerLinks.fromClients')}</button><button type="button" data-fabric-credit-customer-mode="existing" aria-pressed={customerMode === 'existing'} onClick={() => setCustomerMode('existing')}>{t('creditCheckout.existing')}</button><button type="button" data-fabric-credit-customer-mode="new" disabled={!credit.add} aria-pressed={customerMode === 'new'} onClick={() => setCustomerMode('new')}><IoPersonAddOutline size={19} />{t('creditCheckout.new')}</button></div>
           {customerMode === 'client' ? <CustomerLinkPicker context="fabric-sale" value={clientId} allowCreate={credit.add} token={token} showDebt onChange={row => setClientId(row?._id || '')} /> : customerMode === 'existing' ? <>
             {customers.loading && <p role="status">{t('common.loading')}</p>}
@@ -90,5 +96,5 @@ export default function FabricSaleCheckoutDialog({ snapshot, recovery, storageKe
       {mode === 'credit' && !creditAllowed && <p role="alert" className="checkout-error">{t('creditAudit.accessDenied')}</p>}
       {error && <p role="alert" className="checkout-error" data-fabric-checkout-error>{error}</p>}
     </div><footer><button type="button" disabled={locked && allowed} onClick={mode === 'choose' || !allowed ? close : () => { setMode('choose'); setError(''); }}>{t(mode === 'choose' ? 'common.cancel' : 'creditCheckout.back')}</button>{mode !== 'choose' && <button type="submit" data-confirm-fabric-checkout disabled={busy || !allowed || !pending && mode === 'credit' && (invalidPaid || customerMode === 'existing' && (!customerId || customers.loading || customers.error) || customerMode === 'client' && !clientId)}>{t(busy ? 'creditCheckout.saving' : pending ? 'creditCheckout.resume' : mode === 'cash' ? 'cashier.confirmSale' : 'creditCheckout.confirmCredit')}</button>}</footer></form>
-  </dialog>;
+  </dialog></CustomerDebtPaymentScope>;
 }

@@ -158,12 +158,13 @@ test('linked credit lines and customer accounts cannot be removed behind their i
   assert.equal((await request('/usercridite/DeleteProduct/' + f.customer._id + '/' + f.account().produit[1].id, undefined, admin, 'DELETE')).status, 409);
   assert.equal((await request('/usercridite/Delete/' + f.customer._id, undefined, admin, 'DELETE')).status, 409); assert.equal(f.account().Total, 416.25);
 });
-test('historical payments for deleted purchases never settle a newly created fabric invoice', async t => {
+test('removing a manual purchase preserves held payments as customer credit for later fabric invoices', async t => {
   const f = fabricInvoiceFixture(t);
   assert.equal((await request('/usercridite/add-payment/' + f.customer._id, { requestId: randomUUID(), amount: 100 })).status, 200);
   assert.equal((await request('/usercridite/DeleteProduct/' + f.customer._id + '/OLD', undefined, admin, 'DELETE')).status, 200);
-  assert.equal(f.account().Paye, 0);
-  const result = await create(creditInput(f)); assert.equal(result.status, 201); assert.equal(result.data.invoice.paidAmount, 20); assert.equal(result.data.invoice.remaining, 96.25); assert.equal(result.data.invoice.payments.length, 1);
+  assert.equal(f.account().Paye, 100);
+  const result = await create(creditInput(f)); assert.equal(result.status, 201); assert.equal(result.data.invoice.paidAmount, 116.25); assert.equal(result.data.invoice.remaining, 0); assert.equal(result.data.invoice.payments.length, 2);
+  assert.equal(Math.round((f.account().Total - f.account().Paye) * 100) / 100, -3.75);
 });
 test('current employee operations control invoice creation, credit, payments and cross-shop access', async t => {
   const f = fabricInvoiceFixture(t), actor = f.rows(Employee)[0]; actor.moduleAccess = ['fabrics', 'credit']; actor.operationPermissions = { fabrics: ['invoiceHistory'], credit: ['addDebt'] };

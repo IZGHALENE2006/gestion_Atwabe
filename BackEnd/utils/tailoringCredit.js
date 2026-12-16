@@ -53,20 +53,27 @@ async function recordDebt(order) {
 }
 async function cancelDebt(order) {
   const invoiceId = String(order._id);
-  await mutateCredit(order.creditDelivery.accountId, order.idAdmin, user => {
+  const result = await mutateCredit(order.creditDelivery.accountId, order.idAdmin, user => {
     const invoice = user.creditInvoices.find(row => row.id === invoiceId);
     if (!invoice) throw fail('creditAccountUnavailable');
     if (invoice.cancelledAt) return { unchanged: true };
     const remaining = creditInvoiceBalances(user).get(invoiceId)?.remaining;
     if (remaining === undefined) throw fail('creditAccountUnavailable');
-    // Keep money already received and the original receipt. Only cancel the debt
-    // still owed; prior payments must never become available a second time.
+    // Keep historical receipts. New cancellations refund the received amount;
+    // older cancellations without a refund confirmation retain their ledger.
     const line = user.produit.find(row => row.invoiceId === invoiceId);
-    line.lineTotal = (cents(order.creditDelivery.total) - cents(remaining)) / 100; line.prix = line.lineTotal;
-    user.Total = (cents(user.Total) - cents(remaining)) / 100;
-    invoice.cancelledAt = order.cancelledAt; invoice.cancelledBy = order.cancelledBy; invoice.cancelledPaid = line.lineTotal;
+    const paid = (cents(order.creditDelivery.total) - cents(remaining)) / 100;
+    const refund = order.cancellationReceipt?.refundConfirmed ? paid : 0;
+    line.lineTotal = (cents(paid) - cents(refund)) / 100; line.prix = line.lineTotal;
+    if (refund > 0) { line.Paiement = 0; user.Paye = (cents(user.Paye) - cents(refund)) / 100; }
+    user.Total = (cents(user.Total) - cents(remaining) - cents(refund)) / 100;
+    invoice.cancelledAt = order.cancelledAt; invoice.cancelledBy = order.cancelledBy; invoice.cancelledPaid = paid; if (order.cancellationReceipt?.refundConfirmed) invoice.refundedAmount = refund;
     return {};
   });
+  if (order.cancellationReceipt) {
+    const invoice = result.user.creditInvoices.find(row => row.id === invoiceId);
+    order.cancellationReceipt = createTailoringReceipt({ ...order.toObject(), paidAmount: invoice.cancelledPaid }, { kind: 'cancellation', reference: order.cancellationReceipt.reference, issuedAt: order.cancelledAt, refundAmount: invoice.refundedAmount ?? 0, refundConfirmed: invoice.refundedAmount !== undefined });
+  }
 }
 export async function finishTailoringCredit(initial) {
   let order = initial;

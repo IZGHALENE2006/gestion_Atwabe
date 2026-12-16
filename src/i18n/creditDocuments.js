@@ -1,4 +1,7 @@
 export const creditDocumentsArabic = {
+  advanceHint: 'يمكن تسجيل مبلغ أكبر من الدين؛ يُحفظ الفرق رصيدًا لصالح الزبون.',
+  advanceNote: 'رصيد لصالح الزبون: {{amount}}. يُخصم تلقائيًا من ديونه اللاحقة.',
+  creditBalance: 'رصيد لصالح الزبون',
   share: {
     paymentAction: 'مشاركة الوصل',
     paymentMessage: 'مرحبًا {{name}}،\nهذا وصل تسديدكم رقم {{reference}}.\nالتاريخ: {{date}}\nالمبلغ المستلم: {{amount}} {{currency}}\n{{balanceLabel}}: {{remaining}} {{currency}}',
@@ -23,6 +26,9 @@ export const creditDocumentsArabic = {
   errors: { printFailed: "تعذر بدء الطباعة. حاول مجددًا.", unavailable: "تعذر العثور على الوثيقة المطلوبة.", invalidRequest: "أعد فتح النموذج قبل المحاولة.", requestConflict: "سُجّلت هذه العملية سابقًا ببيانات مختلفة. حدّث الحساب.", conflict: "تغيّر الحساب أثناء الحفظ. حدّث الصفحة وحاول مجددًا.", saveFailed: "تعذر حفظ العملية. بقيت البيانات في النموذج لإعادة المحاولة." },
 };
 export const creditDocumentsFrench = {
+  advanceHint: 'Un versement supérieur à la dette est accepté ; la différence reste au crédit du client.',
+  advanceNote: 'Avoir du client : {{amount}}. Il sera déduit automatiquement de ses prochaines dettes.',
+  creditBalance: 'Avoir du client',
   share: {
     paymentAction: 'Partager le reçu',
     paymentMessage: 'Bonjour {{name}},\nVoici votre reçu de paiement {{reference}}.\nDate : {{date}}\nMontant reçu : {{amount}} {{currency}}\n{{balanceLabel}} : {{remaining}} {{currency}}',

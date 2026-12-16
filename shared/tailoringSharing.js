@@ -10,6 +10,7 @@ export function tailoringReceiptMessage(snapshot, { t, locale }) {
   const data = publicTailoringReceipt(snapshot);
   const money = value => new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value) + ' ' + t('fesla.currency');
   const payment = data.kind === 'payment';
+  if (data.kind === 'cancellation') return [t('fesla.whatsapp.greeting', { name: data.clientName }), t('fesla.receipts.cancellationTitle') + ' · ' + data.reference, t('fesla.receipts.refunded') + ': ' + money(data.refundAmount), t(data.refundConfirmed ? data.refundAmount > 0 ? 'fesla.receipts.refundConfirmation' : 'fesla.receipts.noRefund' : 'fesla.receipts.refundUnrecorded', { name: data.refundRecipient })].join('\n');
   return [
     t('fesla.whatsapp.greeting', { name: data.clientName }),
     t('fesla.receipts.' + (payment ? 'paymentTitle' : 'orderTitle')) + ' · ' + data.reference,

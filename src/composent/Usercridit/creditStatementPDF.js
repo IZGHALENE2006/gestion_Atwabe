@@ -12,7 +12,7 @@ export async function createCreditStatementPDF(data, settings, { t, rtl, locale 
   const receipt = data.kind === 'payment', title = t(receipt ? 'creditDocuments.paymentTitle' : 'creditDocuments.share.pdfTitle');
   const order = cells => rtl ? [...cells].reverse() : cells;
   const textOptions = { align: rtl ? "right" : "left" }, x = rtl ? width - 14 : 14;
-  const money = value => pdfLtr(`${new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(creditRound(value))} ${rtl ? "درهم" : "DH"}`);
+  const money = value => pdfLtr(`${new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(creditRound(value)).replace(/[\u061c\u200e\u200f]/g, '')} ${rtl ? "درهم" : "DH"}`);
   const date = (value, time = false) => value && Number.isFinite(new Date(value).getTime()) ? pdfLtr(new Date(value).toLocaleString(locale, { dateStyle: "short", ...(time ? { timeStyle: "short" } : {}) }).replace(/[\u061c\u200e\u200f]/g, "")) : "-";
   const base = pdfTableStyles(rtl);
   const table = { ...base, theme: "grid", rowPageBreak: "avoid", styles: { ...base.styles, fontSize: 10, cellPadding: 2.5, textColor: [30, 45, 65], lineColor: [219, 228, 238], lineWidth: 0.2 }, headStyles: { ...base.headStyles, fillColor: [37, 83, 158], textColor: [255, 255, 255] } };
@@ -46,7 +46,7 @@ export async function createCreditStatementPDF(data, settings, { t, rtl, locale 
     const rows = data.historical ? [['remainingBefore', data.remainingBefore], ['received', data.amount], ['remainingAfter', data.remaining]] : [['received', data.amount], ['currentTotal', data.total], ['currentPaid', data.paid], ['currentBalance', data.remaining]];
     autoTable(doc, { ...table, startY: y, pageBreak: 'avoid', body: rows.map(([key, amount]) => order([t('creditDocuments.' + key), money(amount)])), didParseCell: cell => { if (cell.row.index === rows.length - 1) { cell.cell.styles.fillColor = [221, 243, 232]; cell.cell.styles.textColor = [14, 100, 68]; cell.cell.styles.fontStyle = 'bold'; } } });
     y = doc.lastAutoTable.finalY + 6;
-    const notes = [...(data.historical ? [t('creditDocuments.totalAtPayment') + ': ' + money(data.total), t('creditDocuments.paidAfter') + ': ' + money(data.paid)] : []), ...(data.note ? [t('creditDocuments.note') + ': ' + data.note] : []), ...(visible.footer && config.footer ? [config.footer] : [])];
+    const notes = [...(data.remaining < 0 ? [t('creditDocuments.advanceNote', { amount: money(-data.remaining) })] : []), ...(data.historical ? [t('creditDocuments.totalAtPayment') + ': ' + money(data.total), t('creditDocuments.paidAfter') + ': ' + money(data.paid)] : []), ...(data.note ? [t('creditDocuments.note') + ': ' + data.note] : []), ...(visible.footer && config.footer ? [config.footer] : [])];
     if (notes.length) autoTable(doc, { ...table, startY: y, theme: 'plain', body: notes.map(text => [text]), styles: { ...table.styles, fontSize: 10, textColor: [85, 103, 125], lineWidth: 0 } });
   } else {
   const discounts = data.lines.some(line => Number(line.discountAmount) > 0);
@@ -55,7 +55,7 @@ export async function createCreditStatementPDF(data, settings, { t, rtl, locale 
   y = doc.lastAutoTable.finalY + 8;
   autoTable(doc, { ...table, startY: y, pageBreak: "avoid", tableWidth: 105, margin: { ...base.margin, left: width - 119 }, body: ["total", "paid", "remaining"].map(key => order([t(`creditDocuments.${key}`), money(data[key])])), didParseCell: cell => { if (cell.row.index === 2) { cell.cell.styles.fillColor = [221, 243, 232]; cell.cell.styles.textColor = [14, 100, 68]; cell.cell.styles.fontStyle = "bold"; } } });
   y = doc.lastAutoTable.finalY + 6;
-  autoTable(doc, { ...table, startY: y, theme: "plain", body: [[t("creditDocuments.statementNote")], ...(visible.footer && config.footer ? [[config.footer]] : [])], styles: { ...table.styles, fontSize: 10, textColor: [85, 103, 125], lineWidth: 0 } });
+  autoTable(doc, { ...table, startY: y, theme: "plain", body: [[t("creditDocuments.statementNote")], ...(data.remaining < 0 ? [[t("creditDocuments.advanceNote", { amount: money(-data.remaining) })]] : []), ...(visible.footer && config.footer ? [[config.footer]] : [])], styles: { ...table.styles, fontSize: 10, textColor: [85, 103, 125], lineWidth: 0 } });
   }
   const pages = doc.getNumberOfPages();
   for (let page = 1; page <= pages; page++) {

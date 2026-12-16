@@ -20,7 +20,7 @@ import TailoringOrderActionDialog from "./TailoringOrderActionDialog.jsx";
 import TailoringOrderLabelDialog from "./TailoringOrderLabelDialog.jsx";
 import TailoringWhatsAppDialog from "./TailoringWhatsAppDialog.jsx";
 import TailoringReceiptDialog from "./TailoringReceiptDialog.jsx";
-import { tailoringOrderReceipt, tailoringPaymentReceipt } from "../../../shared/tailoringReceipts.js";
+import { tailoringOrderReceipt, tailoringPaymentReceipt, tailoringCancellationReceipt } from "../../../shared/tailoringReceipts.js";
 import "./feslaBarcode.css";
 
 export default function Fesla() {
@@ -88,7 +88,7 @@ export default function Fesla() {
   const refreshTracking = () => setTrackingAttempt(value => value + 1);
   const changeSection = () => { setCreditFilter("all"); setPriceEditor(null); setSearch(""); setEditor(null); setDetails(null); setAction(null); setLabel(null); setReceipt(null); setWhatsapp(null); setAssignment(null); setStatus(null); };
   const edit = (order = null) => { setDetails(null); setEditor({ token, order }); setStatus(null); };
-  const printReceipt = (order, payment) => { if (!operations.print) return; setDetails(null); setReceipt({ token, order, document: payment ? tailoringPaymentReceipt(order, payment) : tailoringOrderReceipt(order) }); };
+  const printReceipt = (order, payment) => { if (!operations.print) return; setDetails(null); setReceipt({ token, order, document: payment === "cancellation" ? tailoringCancellationReceipt(order) : payment ? tailoringPaymentReceipt(order, payment) : tailoringOrderReceipt(order) }); };
   const shareDocument = (order, document) => { if (!operations.share) return; setDetails(null); setReceipt(null); setWhatsapp({ token, order, document }); };
   const shareReceipt = (order, payment) => shareDocument(order, payment ? tailoringPaymentReceipt(order, payment) : tailoringOrderReceipt(order));
   const notifyCustomer = order => { if (!operations.share || order.cancelledAt) return; setDetails(null); setWhatsapp({ token, order }); };
@@ -100,7 +100,8 @@ export default function Fesla() {
     setResult(current => ({ ...current, orders: current.orders.map(entry => entry._id === order._id ? order : entry) }));
     setStatus({ token, key: action.mode === "payment" ? "paymentAdded" : action.mode === "cancel" ? "cancellation.saved" : order.deliveredAt ? "orderDelivered" : "partialDelivery.saved" });
     setAction(null);
-    if (order.paymentReceipt && operations.print) printReceipt(order, order.paymentReceipt);
+    if (action.mode === "cancel" && operations.print) printReceipt(order, "cancellation");
+    else if (order.paymentReceipt && operations.print) printReceipt(order, order.paymentReceipt);
     else setDetails({ token, id: order._id });
   };
   const reloaded = data => { if (Array.isArray(data.orders)) setResult({ ...data, token, attempt, loading: false, error: "" }); };

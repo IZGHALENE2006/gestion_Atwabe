@@ -1,3 +1,5 @@
+import CustomerDebtPaymentScope from '../Clients/CustomerDebtPaymentScope.jsx';
+import useCustomerDebtPayment from '../Clients/useCustomerDebtPayment.js';
 import { createRequestId } from '../../../shared/requestId.js';
 import CustomerLinkPicker from '../Clients/CustomerLinkPicker.jsx';
 import CustomerDebtNotice from '../Clients/CustomerDebtNotice.jsx';
@@ -65,14 +67,16 @@ export default function FabricInvoiceForm({ fabrics, permissions, token, onClose
     if (!request.current || request.current.hash !== hash) request.current = { id: createRequestId(), hash };
     input.requestId = request.current.id; request.current.input = input; await persist(input);
   };
+  const debtPayment = useCustomerDebtPayment({ kind: mode === "paid" || customerMode === "client" ? "client" : "credit", id: mode === "paid" ? paidClientId : customerMode === "client" ? creditClientId : customerMode === "existing" ? customerId : undefined, currentAmount: mode === "paid" ? totals?.total : paid, token });
   const persist = async input => {
     if (busyRef.current) return; busyRef.current = true; setBusy(true); setError('');
-    try { const result = await createFabricInvoice(input, token); onSaved(result.invoice); }
-    catch (failure) { setError(fabricInvoiceError(failure, t)); if (failure.response?.data?.message === 'invoicePending' || !failure.response || failure.response.status >= 500) setPending(true); }
+    let submitted = false;
+    try { const result = await debtPayment.run(() => { submitted = true; return createFabricInvoice(input, token); }); onSaved(result.invoice); }
+    catch (failure) { setError(fabricInvoiceError(failure, t)); if (submitted && (failure.response?.data?.message === 'invoicePending' || !failure.response || failure.response.status >= 500)) setPending(true); }
     finally { busyRef.current = false; setBusy(false); }
   };
   const field = (label, id, content) => <div className="fi-field" key={id}><label htmlFor={id}>{label}</label>{content}</div>;
-  return <dialog ref={dialog} className="fi-dialog fi-form" dir={i18n.dir()} aria-labelledby="fi-form-title" onCancel={event => { event.preventDefault(); close(); }}>
+  return <CustomerDebtPaymentScope value={debtPayment}><dialog ref={dialog} className="fi-dialog fi-form" dir={i18n.dir()} aria-labelledby="fi-form-title" onCancel={event => { event.preventDefault(); close(); }}>
     <header><div><h2 id="fi-form-title">{t('fabricInvoices.add')}</h2><p>{t('fabricInvoices.subtitle')}</p></div><button type="button" onClick={close} disabled={busy} aria-label={t('dialog.close')}><IoCloseOutline size={24} /></button></header>
     <form noValidate onSubmit={submit}><fieldset disabled={busy || pending}>
       <section className="fi-lines"><h3>{t('fabricInvoices.lines')}</h3>{displayedLines.map((line, index) => <article className="fi-line" key={line.key} data-invoice-line={index}>
@@ -126,5 +130,5 @@ export default function FabricInvoiceForm({ fabrics, permissions, token, onClose
       {error && <p role="alert" className="fi-error">{error}</p>}
       <footer><button type="button" className="fi-secondary" onClick={onReload}>{t('fabrics.reloadStock')}</button><button type="button" className="fi-secondary" onClick={close}>{t('dialog.close')}</button><button type="submit" data-confirm-fabric-invoice className="fi-primary" disabled={!valid}>{t(busy ? 'common.loading' : 'fabricInvoices.confirm')}</button></footer>
     </fieldset></form>{pending && <div className="fi-pending-retry"><p role="alert" className="fi-error">{error}</p><button type="button" className="fi-primary" data-retry-fabric-invoice disabled={busy} onClick={() => persist(request.current.input)}>{t(busy ? 'common.loading' : 'fabricInvoices.resume')}</button></div>}
-  </dialog>;
+  </dialog></CustomerDebtPaymentScope>;
 }

@@ -7,7 +7,7 @@ import path from 'node:path';
 import jwt from '../BackEnd/node_modules/jsonwebtoken/index.js';
 import TailoringOrder from '../BackEnd/models/TailoringOrder.js';
 import { djellabaFixture, owner, otherOwner, employee } from './helpers/djellabaCostsFixture.js';
-import { createTailoringReceipt, tailoringOrderReceipt, tailoringPaymentReceipt, publicTailoringReceipt } from '../shared/tailoringReceipts.js';
+import { createTailoringReceipt, tailoringOrderReceipt, tailoringPaymentReceipt, tailoringCancellationReceipt, publicTailoringReceipt } from '../shared/tailoringReceipts.js';
 const secret = process.env.JWT_SECRET, previousDirectory = process.env.TAILORING_PHOTOS_DIRECTORY;
 process.env.TAILORING_PHOTOS_DIRECTORY = await mkdtemp(path.join(tmpdir(), 'tailoring-receipt-photos-'));
 process.env.JWT_SECRET = 'isolated-tailoring-receipts-tests';
@@ -78,4 +78,9 @@ test('zero-priced orders get printable zero receipts, and employee permissions a
   assert.equal((await request('/' + order._id + '/payments', { amount: 10, requestId: randomUUID(), version: 0 }, 'POST', { id: employee, role: 'Employe' })).status, 403);
   assert.equal((await request('/' + order._id + '/payments', { amount: 10, requestId: randomUUID(), version: 0 }, 'POST', { id: otherOwner, role: 'admin' })).status, 404);
   assert.equal(f.orders.get(order._id).paymentReceipts.length, 0);
+});
+
+test('legacy cancellation receipts never invent a confirmed historical refund', () => {
+ const result = tailoringCancellationReceipt({ _id: '123456789012345678901234', ...input(), totalPrice: 800, cancelledAt: new Date('2026-12-14T10:00:00Z') });
+ assert.equal(result.kind, 'cancellation'); assert.equal(result.refundAmount, null); assert.equal(result.refundConfirmed, false); assert.equal(result.historical, false);
 });

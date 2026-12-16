@@ -1,3 +1,5 @@
+import CustomerDebtPaymentScope from '../Clients/CustomerDebtPaymentScope.jsx';
+import useCustomerDebtPayment from '../Clients/useCustomerDebtPayment.js';
 import RowActionsMenu from '../shared/RowActionsMenu.jsx';
 import useEmployeeOperations from "../../hooks/useEmployeeOperations.js";
 import { productBatches, batchRowKey, stockPriceRange } from '../../../shared/productBatches.js';
@@ -96,6 +98,7 @@ export default function AddInvoice({ documentType = "invoice", onCancel, onSaved
     setSearch("");
   };
 
+  const debtPayment = useCustomerDebtPayment({ id: isNote ? undefined : clientId, currentAmount: received });
   const handleSave = async (event) => {
     event.preventDefault();
     if (savingRef.current) return;
@@ -115,7 +118,7 @@ export default function AddInvoice({ documentType = "invoice", onCancel, onSaved
       if (isNote) {
         saved = await saveSalesDocument({ documentType, documentDate, note, updateStock, requestId, cart, ...client });
       } else {
-        const result = await dispatch(addVentes({ invoiceOrigin: "manual", requestId, cart, ...client, amountPaid: received, paymentMethod })).unwrap();
+        const result = await debtPayment.run(() => dispatch(addVentes({ invoiceOrigin: "manual", requestId, cart, ...client, amountPaid: received, paymentMethod })).unwrap());
         saved = result.facture;
       }
       dispatch(GetAllProduct());
@@ -129,6 +132,7 @@ export default function AddInvoice({ documentType = "invoice", onCancel, onSaved
   };
 
   return (
+    <CustomerDebtPaymentScope value={debtPayment}>
     <div dir={i18n.dir()} className="max-w-7xl mx-auto p-4 text-slate-900 dark:text-slate-100">
       <Toaster position="top-center" />
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
@@ -256,6 +260,6 @@ export default function AddInvoice({ documentType = "invoice", onCancel, onSaved
           </div>
         </fieldset>
       </form>
-    </div>
+    </div></CustomerDebtPaymentScope>
   );
 }

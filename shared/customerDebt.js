@@ -7,7 +7,7 @@ export function canCheckCustomerDebt(role, user, kind) {
   if (role !== 'Employe') return false;
   const can = (module, operation) => canEmployeeOperation(role, user, module, operation);
   const modules = employeeModules(user);
-  if (kind === 'order') return can('tailoring', 'deliver');
+  if (kind === 'order') return can('tailoring', 'deliver') || can('tailoring', 'payment');
   if (kind === 'client') return can('credit', 'add') || modules.some(key => ['clients', 'invoices', 'cashier'].includes(key)) || ['add', 'update', 'deliver'].some(key => can('tailoring', key)) || ['sell', 'addInvoice'].some(key => can('fabrics', key));
   return modules.includes('credit') || can('credit', 'addDebt') && (can('cashier', 'creditSale') || can('fabrics', 'sell') && can('fabrics', 'creditSale') || can('fabrics', 'addInvoice'));
 }
@@ -27,7 +27,7 @@ function sameContact(a, b) {
 
 // Include explicit links and legacy unlinked accounts. A matching name alone
 // never establishes identity; linked accounts of a different client stay out.
-export function customerDebtSummary({ identity, clientId, accountId, clients = [], accounts = [] }) {
+export function customerDebtAccounts({ identity, clientId, accountId, clients = [], accounts = [] }) {
   const candidates = clientId ? clients.filter(row => String(row._id) === String(clientId)) : clients.filter(row => sameContact(identity, row));
   const ids = new Set(clientId ? [String(clientId)] : candidates.map(row => String(row._id)));
   const contacts = [identity, ...candidates];
@@ -36,6 +36,13 @@ export function customerDebtSummary({ identity, clientId, accountId, clients = [
     if (row.clientId) return ids.has(String(row.clientId));
     return contacts.some(contact => sameContact(contact, row));
   });
+  return matches;
+}
+
+export function customerDebtSummary(input) {
+  const { clients = [], clientId } = input;
+  const candidates = clientId ? clients.filter(row => String(row._id) === String(clientId)) : clients.filter(row => sameContact(input.identity, row));
+  const matches = customerDebtAccounts(input);
   const remainingAmount = matches.reduce((sum, row) => sum + cents(creditAccountRemaining(row)), 0) / 100;
   return { remainingAmount, hasDebt: remainingAmount > 0, ambiguous: matches.length > 1 || candidates.length > 1 };
 }

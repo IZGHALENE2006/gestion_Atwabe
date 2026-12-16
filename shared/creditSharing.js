@@ -36,7 +36,8 @@ export const creditPaymentFilename = reference => creditStatementFilename(refere
 export function creditPaymentShareMessage(data, { t, locale }) {
   const money = amount => new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount);
   const date = data.date && Number.isFinite(new Date(data.date).getTime()) ? new Date(data.date).toLocaleString(locale) : '—';
-  return t('creditDocuments.share.paymentMessage', { name: data.customer?.name || '', reference: data.reference, date, amount: money(data.amount), balanceLabel: t('creditDocuments.' + (data.historical ? 'remainingAfter' : 'currentBalance')), remaining: money(data.remaining), currency: t('fesla.currency') });
+  const message = t('creditDocuments.share.paymentMessage', { name: data.customer?.name || '', reference: data.reference, date, amount: money(data.amount), balanceLabel: t('creditDocuments.' + (data.historical ? 'remainingAfter' : 'currentBalance')), remaining: money(data.remaining), currency: t('fesla.currency') });
+  return message + (data.remaining < 0 ? '\n' + t('creditDocuments.advanceNote', { amount: money(-data.remaining) + ' ' + t('fesla.currency') }) : '');
 }
 
 export function canShareCreditFile(navigator, file) {
