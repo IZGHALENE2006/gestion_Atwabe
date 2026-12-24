@@ -111,7 +111,7 @@ export default function WorkerWorkDetailsDialog({ work, worker, category, onClos
             <div className="work-detail-piece-heading"><span className="work-detail-piece-number">{number(index + 1)}</span><h4>{t(tailoringGarmentType(work.tailoring) === "djellaba" ? "fesla.garmentNumber" : `fesla.${tailoringGarmentType(work.tailoring)}.garmentNumber`, { number: index + 1 })}</h4></div>
             <p dir="auto" className="work-detail-fabric-name">{item.fabricType}{item.fabricColor ? ` · ${item.fabricColor}` : ""}</p>
             {item.sfifa?.width && <p>{t(`fesla.widths.${item.sfifa.width}`)} · {t(`fesla.styles.${item.sfifa.style}`)}{item.sfifa.style !== "fabric" && [item.sfifa.color1, item.sfifa.color2].filter(Boolean).map((color, colorIndex) => <span key={colorIndex}> · <bdi>{color}</bdi></span>)}</p>}
-            {item.sfifa?.stock && <p data-worker-order-sfifa>{t("fesla.stockSfifa.fromStock")} · <bdi>{item.sfifa.stock.family}</bdi> · <bdi>{item.sfifa.stock.code ?? ""}</bdi> · <bdi>{item.sfifa.stock.meters}</bdi> {t("sfifaStock.unit")}</p>}
+            {item.sfifa?.stock && <p data-worker-order-sfifa>{t("fesla.stockSfifa.fromStock")} · <bdi dir="ltr">{workerSfifaFamilyLabel(item.sfifa.stock.family, t)}</bdi> · <bdi>{item.sfifa.stock.code ?? ""}</bdi> · <bdi>{item.sfifa.stock.meters}</bdi> {t("sfifaStock.unit")}</p>}
             {item.trouserType && <p>{t(`fesla.trouserTypes.${item.trouserType}`)}</p>}
             {item.shirtType && <p>{t("fesla.shirtType")}: <bdi>{item.shirtType}</bdi></p>}
           </li>)}</ul>

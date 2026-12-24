@@ -1,12 +1,17 @@
 export const SFIFA_STOCK_WIDTHS = ["thin", "thick"];
+// Existing family values are persistent IDs; labels and bounds can expand without
+// changing stock identities, barcodes, or references in saved work and orders.
 export const SFIFA_STOCK_FAMILIES = [
-  { value: "01-30", label: "01 -- 30", min: 1, max: 30 },
-  { value: "1426-1432", label: "1426 -- 1432", min: 1426, max: 1432 },
-  { value: "8080-8097", label: "8080 -- 8097", min: 8080, max: 8097 },
+  { value: "01-30", label: "01 -- 50", min: 1, max: 50 },
+  { value: "1426-1432", label: "1426 -- 1476", min: 1426, max: 1476 },
+  { value: "8080-8097", label: "8080 -- 8100", min: 8080, max: 8100 },
+  { value: "9900-9999", label: "9900 -- 9999", min: 9900, max: 9999 },
+  { value: "2005-2065", label: "2005 -- 2065", min: 2005, max: 2065 },
 ];
+export const sfifaFamilyLabel = family => SFIFA_STOCK_FAMILIES.find(item => item.value === family)?.label || family;
 export const SFIFA_STOCK_LIMIT = 1000000;
 export const SFIFA_STOCK_SCALE = 1000;
-export const SFIFA_STOCK_GROUP_LIMIT = SFIFA_STOCK_LIMIT * 31;
+export const SFIFA_STOCK_GROUP_LIMIT = SFIFA_STOCK_LIMIT * (1 + Math.max(...SFIFA_STOCK_FAMILIES.map(family => family.max - family.min + 1)));
 export const SFIFA_METER_TYPES = ["single", "double", "gradient"];
 
 // A stock number keeps its IDs and barcode when its classification is corrected.

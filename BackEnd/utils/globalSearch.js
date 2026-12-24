@@ -1,4 +1,4 @@
-import { sfifaVariantIdentity } from "../../shared/sfifaStock.js";
+import { SFIFA_STOCK_FAMILIES, sfifaFamilyLabel, sfifaVariantIdentity } from "../../shared/sfifaStock.js";
 import mongoose from 'mongoose';
 import Product from '../models/productModel.js';
 import Fabric from '../models/Fabric.js';
@@ -85,12 +85,14 @@ export async function searchApplication({ owner, actorId, role, user, query, gro
     },
     sfifa: async () => {
       const codeMatch = /^SF-([a-f\d]{24})$/i.exec(query), number = /^\d+$/.test(searchText(query)) ? Number(searchText(query)) : null;
-      const filter = codeMatch ? { $or: [{ _id: oid(codeMatch[1]) }, { 'variants._id': oid(codeMatch[1]) }] } : number !== null ? { 'variants.code': number } : searchConditions(query, ['family', 'variants.family'], { width: 'width', 'variants.width': 'width' });
+      const range = /^(\d+)[-–—]+(\d+)$/.exec(searchText(query).replace(/[\s\u2066-\u2069]/g, ''));
+      const family = range && SFIFA_STOCK_FAMILIES.find(entry => entry.min === Number(range[1]) && entry.max === Number(range[2]))?.value;
+      const filter = codeMatch ? { $or: [{ _id: oid(codeMatch[1]) }, { 'variants._id': oid(codeMatch[1]) }] } : number !== null ? { 'variants.code': number } : family ? { $or: [{ family }, { 'variants.family': family }] } : searchConditions(query, ['family', 'variants.family'], { width: 'width', 'variants.width': 'width' });
       const rows = await find(SfifaStock, { ...scope, ...filter }, '_id width family variants unassignedQuantity quantity', take);
       return rows.flatMap(row => {
-        const variants = (row.variants || []).filter(entry => codeMatch ? toId(entry).toLowerCase() === codeMatch[1].toLowerCase() : number === null || entry.code === number);
-        const choices = variants.length ? variants : codeMatch && toId(row).toLowerCase() !== codeMatch[1].toLowerCase() || number !== null ? [] : [{ _id: row._id, quantity: row.unassignedQuantity ?? row.quantity }];
-        return choices.slice(0, take).map(entry => { const identity = sfifaVariantIdentity(row, entry), label = formatSfifaCode(entry.code, identity.family) || identity.family; return { ...item(entry, label, pathFor('/Home/SfifaStock', entry, label), [keyFact('width', 'sfifaStock.widths.' + identity.width), fact('family', identity.family), fact('meters', entry.quantity)], sfifaStockBarcode(entry)), titleKey: 'globalSearch.sfifaItem', titleValue: label }; });
+        const variants = (row.variants || []).filter(entry => (codeMatch ? toId(entry).toLowerCase() === codeMatch[1].toLowerCase() : number === null || entry.code === number) && (!family || sfifaVariantIdentity(row, entry).family === family));
+        const choices = variants.length ? variants : codeMatch && toId(row).toLowerCase() !== codeMatch[1].toLowerCase() || number !== null || family && row.family !== family ? [] : [{ _id: row._id, quantity: row.unassignedQuantity ?? row.quantity }];
+        return choices.slice(0, take).map(entry => { const identity = sfifaVariantIdentity(row, entry), label = formatSfifaCode(entry.code, identity.family) || sfifaFamilyLabel(identity.family); return { ...item(entry, label, pathFor('/Home/SfifaStock', entry, label), [keyFact('width', 'sfifaStock.widths.' + identity.width), fact('family', sfifaFamilyLabel(identity.family)), fact('meters', entry.quantity)], sfifaStockBarcode(entry)), titleKey: 'globalSearch.sfifaItem', titleValue: label }; });
       });
     },
     tailoring: async () => {

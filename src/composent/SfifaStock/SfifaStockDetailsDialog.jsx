@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IoCloseOutline, IoLayersOutline, IoRefreshOutline } from 'react-icons/io5';
-import { SFIFA_METER_TYPES, formatSfifaCode } from '../../../shared/sfifaStock.js';
+import { SFIFA_METER_TYPES, formatSfifaCode, sfifaFamilyLabel } from '../../../shared/sfifaStock.js';
 import { loadSfifaDetails } from './sfifaStockApi.js';
 
 export default function SfifaStockDetailsDialog({ stock, token, onClose }) {
@@ -25,7 +25,7 @@ export default function SfifaStockDetailsDialog({ stock, token, onClose }) {
   }, [stock, token, scope]);
   const item = state.item;
   return <dialog ref={dialogRef} className="sfifa-dialog sfifa-details-dialog" dir={i18n.dir()} aria-labelledby="sfifa-details-title" onCancel={event => { event.preventDefault(); onClose(); }}>
-    <header><div><h2 id="sfifa-details-title"><IoLayersOutline aria-hidden="true" />{t('sfifaStock.detailsTitle')}</h2><p>{t('sfifaStock.widths.' + stock.width)} · <bdi dir="ltr">{stock.family}</bdi> · {stock.isUnassigned ? t('sfifaStock.unassigned') : <bdi dir="ltr">{formatSfifaCode(stock.code, stock.family)}</bdi>}</p></div><button type="button" data-close-sfifa-details onClick={onClose} aria-label={t('dialog.close')} autoFocus><IoCloseOutline size={24} /></button></header>
+    <header><div><h2 id="sfifa-details-title"><IoLayersOutline aria-hidden="true" />{t('sfifaStock.detailsTitle')}</h2><p>{t('sfifaStock.widths.' + stock.width)} · <bdi dir="ltr">{sfifaFamilyLabel(stock.family)}</bdi> · {stock.isUnassigned ? t('sfifaStock.unassigned') : <bdi dir="ltr">{formatSfifaCode(stock.code, stock.family)}</bdi>}</p></div><button type="button" data-close-sfifa-details onClick={onClose} aria-label={t('dialog.close')} autoFocus><IoCloseOutline size={24} /></button></header>
     <div className="sfifa-details-body">
       {state.loading ? <p role="status">{t('common.loading')}</p> : state.error ? <div role="alert" className="sfifa-dialog-error"><p>{t('sfifaStock.errors.' + state.error)}</p><button type="button" data-retry-sfifa-details onClick={() => setAttempt(value => value + 1)}>{t('sfifaStock.retry')}</button></div> : <>
         <dl className="sfifa-details-total"><dt>{t('sfifaStock.remainingTotal')}</dt><dd data-sfifa-details-total data-value={item.quantity}><bdi>{number(item.quantity)}</bdi><small>{t('sfifaStock.unit')}</small></dd></dl>

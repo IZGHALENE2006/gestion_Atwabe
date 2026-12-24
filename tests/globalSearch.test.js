@@ -7,7 +7,7 @@ import { searchText, searchPages, allowedSearchGroups } from '../shared/globalSe
 import { employeeCanRequest } from '../shared/employeePermissions.js';
 import { shopPieceBarcode } from '../shared/workerShopFlow.js';
 import { tailoringOrderBarcode } from '../shared/tailoringBarcode.js';
-import { sfifaStockBarcode } from '../shared/sfifaStock.js';
+import { sfifaFamilyLabel, sfifaStockBarcode } from '../shared/sfifaStock.js';
 import { generatedProductBatchBarcode } from '../shared/productBarcodes.js';
 process.env.JWT_SECRET = 'isolated-global-search-tests';
 let server, origin;
@@ -90,6 +90,32 @@ test('tailoring and sfifa stable barcode searches work for existing records', as
   const barcode = sfifaStockBarcode(f.stock.variants[1]), found = group(await run(barcode), 'sfifa').items;
   assert.equal(found.length, 1); assert.equal(found[0].barcode, barcode); assert.equal(found[0].facts.find(entry => entry.label === 'meters').value, 8);
   assert.equal(group(await run('01'), 'sfifa').items.length, 1);
+});
+test('sfifa search shows expanded categories on legacy stock and accepts displayed ranges', async t => {
+  const f = globalSearchFixture(t);
+  const small = group(await run('01 -- 50', { group: 'sfifa' }), 'sfifa').items;
+  assert.equal(small.length, 2); assert.ok(small.every(row => row.facts.find(entry => entry.label === 'family').value === '01 -- 50'));
+  const stock = f.seed(f.models.SfifaStock, { width: 'thick', family: '1426-1432', quantity: 15, unassignedQuantity: 0, variants: [{ _id: '770000000000000000000001', code: 1476, quantity: 5 }, { _id: '770000000000000000000002', family: '8080-8097', code: 8100, quantity: 10 }] });
+  for (const query of ['1426 -- 1476', '1426-1476', '١٤٢٦ — ١٤٧٦']) {
+    const found = group(await run(query, { group: 'sfifa' }), 'sfifa').items;
+    assert.equal(found.length, 1, query); assert.equal(found[0].id, stock.variants[0]._id); assert.equal(found[0].facts.find(entry => entry.label === 'family').value, '1426 -- 1476');
+  }
+  const reclassified = group(await run('8080 -- 8100', { group: 'sfifa' }), 'sfifa').items;
+  assert.equal(reclassified.length, 1); assert.equal(reclassified[0].id, stock.variants[1]._id); assert.equal(reclassified[0].facts.find(entry => entry.label === 'family').value, '8080 -- 8100');
+  assert.equal(group(await run('1476', { group: 'sfifa' }), 'sfifa').items[0].id, stock.variants[0]._id);
+  const legacy = group(await run('1426-1432', { group: 'sfifa' }), 'sfifa').items;
+  assert.ok(legacy.some(row => row.id === stock.variants[0]._id));
+  for (const [family, code] of [['9900-9999', 9999], ['2005-2065', 2065]]) {
+    const added = f.seed(f.models.SfifaStock, { width: 'thin', family, quantity: 1, variants: [{ _id: '78000000000000000000' + code, code, quantity: 1 }] });
+    const found = group(await run(sfifaFamilyLabel(family), { group: 'sfifa' }), 'sfifa').items;
+    assert.equal(found.length, 1); assert.equal(found[0].id, added.variants[0]._id); assert.equal(found[0].facts.find(entry => entry.label === 'family').value, sfifaFamilyLabel(family));
+  }
+  const other = f.seed(f.models.SfifaStock, { idAdmin: searchOther, width: 'thin', family: '1426-1432', quantity: 3, variants: [{ _id: '790000000000000000000001', code: 1476, quantity: 3 }] });
+  assert.ok(group(await run('1426-1476', { group: 'sfifa' }), 'sfifa').items.every(row => row.id !== other.variants[0]._id));
+  stock.variants = []; stock.quantity = 2; stock.unassignedQuantity = 2;
+  const unassigned = group(await run('1426-1476', { group: 'sfifa' }), 'sfifa').items;
+  assert.equal(unassigned[0].titleValue, '1426 -- 1476');
+  assert.equal(new URL(unassigned[0].path, 'http://test').searchParams.get('recordLabel'), '1426 -- 1476');
 });
 test('individual garment barcode finds its original job and subsequent stages without renumbering', async t => {
   const f = globalSearchFixture(t); f.seed(f.models.WorkerWork, { ...f.work, _id: '710000000000000000000001', quantity: 1, category: 'finishing', shopFlow: { originId: f.work._id, pieceNumbers: [2] } });

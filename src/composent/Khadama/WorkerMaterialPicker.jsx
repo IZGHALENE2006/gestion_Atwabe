@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IoAddOutline, IoCubeOutline, IoRefreshOutline, IoTrashOutline } from 'react-icons/io5';
 import { WORKER_SFIFA_METERS, WORKER_MATERIAL_PIECE_LIMIT, WORKER_GARMENT_SIZES, workerPieceWageCents } from '../../../shared/workerMaterials.js';
-import { formatSfifaCode, sfifaQuantityUnits } from '../../../shared/sfifaStock.js';
+import { formatSfifaCode, sfifaFamilyLabel, sfifaQuantityUnits } from '../../../shared/sfifaStock.js';
 import { loadWorkerMaterialOptions } from './workersApi.js';
 import './workerMaterials.css';
 import { creditWorkerMaterialOptions } from './workerWorkEditing.js';
@@ -25,7 +25,7 @@ export default function WorkerMaterialPicker({ token, workerId, workType = 'clie
   const money = n => new Intl.NumberFormat(i18n.language === 'ar' ? 'ar-MA' : 'fr-MA', { style: 'currency', currency: 'MAD' }).format(n);
   const demand = (key, id, quantity) => selected.filter(row => row[key] === id).reduce((total, row) => total + (quantity === 'meters' ? sfifaQuantityUnits(row.meters) ?? 0 : WORKER_SFIFA_METERS * 1000), 0) / 1000;
   const patch = (lineId, data) => onChange({ ...value, [lineId]: { ...(value[lineId] || {}), ...data } });
-  const labelSfifa = row => `${t('sfifaStock.widths.' + row.width)} · ${row.code === undefined ? t('workers.work.materials.unassigned') : formatSfifaCode(row.code, row.family)} · \u2066${row.family}\u2069 · ${number(row.quantity)} ${t('sfifaStock.unit')}`;
+  const labelSfifa = row => `${t('sfifaStock.widths.' + row.width)} · ${row.code === undefined ? t('workers.work.materials.unassigned') : formatSfifaCode(row.code, row.family)} · \u2066${sfifaFamilyLabel(row.family)}\u2069 · ${number(row.quantity)} ${t('sfifaStock.unit')}`;
   const field = (index, key) => ({ id: `worker-work-materials.${index}.${key}`, 'aria-invalid': Boolean(fields[`materials.${index}.${key}`]), 'aria-describedby': fields[`materials.${index}.${key}`] ? `worker-work-materials.${index}.${key}-error` : undefined });
   return <section className="worker-material-picker" id="worker-work-materials" tabIndex={-1} aria-labelledby="worker-material-title">
     <header><div><h3 id="worker-material-title"><IoCubeOutline aria-hidden="true" />{t('workers.work.materials.title')}</h3><p>{t(workType === 'shop' ? 'workers.work.materials.shopHint' : 'workers.work.materials.hint', { meters: WORKER_SFIFA_METERS })}</p></div><button type="button" data-refresh-materials disabled={disabled || state.loading} onClick={() => setAttempt(n => n + 1)} className="work-text-button"><IoRefreshOutline />{t('workers.work.materials.refresh')}</button></header>

@@ -3,7 +3,7 @@ import Barcode from "react-barcode";
 import { useReactToPrint } from "react-to-print";
 import { useTranslation } from "react-i18next";
 import { IoCloseOutline, IoPrintOutline } from "react-icons/io5";
-import { formatSfifaCode, sfifaStockBarcode } from "../../../shared/sfifaStock.js";
+import { formatSfifaCode, sfifaFamilyLabel, sfifaStockBarcode } from "../../../shared/sfifaStock.js";
 
 export default function SfifaStockBarcodeDialog({ stock, onClose }) {
   const { t, i18n } = useTranslation();
@@ -21,7 +21,7 @@ export default function SfifaStockBarcodeDialog({ stock, onClose }) {
     <div className="sfifa-label-preview"><div ref={printRef} data-sfifa-print-label dir={i18n.dir()} style={{ boxSizing: "border-box", width: "100%", maxWidth: "95mm", padding: "4mm", margin: "0 auto", textAlign: "center", fontFamily: "Tahoma, Arial, sans-serif", background: "#fff", color: "#000", breakInside: "avoid" }}>
       <p style={{ fontSize: "17px", fontWeight: 700, margin: "0 0 8px" }}>{t(`sfifaStock.widths.${stock.width}`)}</p>
       <p style={{ fontSize: "14px", margin: "0 0 8px" }}>{t("sfifaStock.code")}: {stock.isUnassigned ? t("sfifaStock.unassigned") : <bdi dir="ltr">{formatSfifaCode(stock.code, stock.family)}</bdi>}</p>
-      <p style={{ fontSize: "12px", margin: "0 0 8px" }}>{t("sfifaStock.family")}: <bdi dir="ltr">{stock.family}</bdi></p>
+      <p style={{ fontSize: "12px", margin: "0 0 8px" }}>{t("sfifaStock.family")}: <bdi dir="ltr">{sfifaFamilyLabel(stock.family)}</bdi></p>
       <div data-sfifa-barcode={value} dir="ltr" role="img" aria-label={`${t("sfifaStock.barcode")}: ${value}`}><Barcode value={value} format="CODE128" width={1.2} height={55} displayValue={false} margin={10} background="#ffffff" lineColor="#000000" /><bdi style={{ display: "block", font: "11px monospace", overflowWrap: "anywhere" }}>{value}</bdi></div>
     </div></div>
     {error && <p role="alert" className="sfifa-dialog-error">{t("sfifaStock.errors.printFailed")}</p>}

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { formatSfifaCode } from '../../../shared/sfifaStock.js';
+import { formatSfifaCode, sfifaFamilyLabel } from '../../../shared/sfifaStock.js';
 
 export default function TailoringWorkerSfifaPicker({ sfifa, savedStock, state, index, onChange, disabled, fields, inputClass }) {
   const { t, i18n } = useTranslation();
@@ -11,7 +11,7 @@ export default function TailoringWorkerSfifaPicker({ sfifa, savedStock, state, i
   const workers = new Map(items.filter(row => row.availableMeters > 0 || row.workId === retained?.workId).map(row => [row.workerId, row.workerName]));
   if (retained && !workers.has(retained.workerId)) workers.set(retained.workerId, retained.workerName || selection.workerName || t('workerSfifa.saved'));
   const available = (selected?.availableMeters || 0) + (retained?.meters || 0);
-  const label = row => t('workerSfifa.assignment', { family: row.family, code: formatSfifaCode(row.code, row.family), meters: number(row.availableMeters ?? row.meters) });
+  const label = row => t('workerSfifa.assignment', { family: `\u2066${sfifaFamilyLabel(row.family)}\u2069`, code: formatSfifaCode(row.code, row.family), meters: number(row.availableMeters ?? row.meters) });
   const patch = value => onChange({ ...sfifa, worker: { ...selection, ...value } });
   const id = key => `fesla-items-${index}-sfifa-worker-${key}`;
   const field = (key, title, child) => <div className="min-w-0"><label htmlFor={id(key)} className="mb-2 block text-sm font-semibold">{title}</label>{child}{fields['sfifa.worker.' + key] && <p className="mt-2 text-xs text-rose-600" role="alert">{t('fesla.errors.' + fields['sfifa.worker.' + key])}</p>}</div>;

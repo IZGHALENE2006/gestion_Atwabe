@@ -2,7 +2,7 @@ import { createRequestId } from '../../../shared/requestId.js';
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { IoCloseOutline } from "react-icons/io5";
-import { SFIFA_STOCK_LIMIT, SFIFA_STOCK_SCALE, formatSfifaCode, sfifaQuantityUnits } from "../../../shared/sfifaStock.js";
+import { SFIFA_STOCK_LIMIT, SFIFA_STOCK_SCALE, formatSfifaCode, sfifaFamilyLabel, sfifaQuantityUnits } from "../../../shared/sfifaStock.js";
 import { deleteSfifaStock, restockSfifaStock } from "./sfifaStockApi.js";
 
 export default function SfifaStockActionDialog({ mode, stock, token, onClose, onSaved, onReload }) {
@@ -37,7 +37,7 @@ export default function SfifaStockActionDialog({ mode, stock, token, onClose, on
     } finally { busyRef.current = false; if (dialogRef.current?.open) setBusy(false); }
   };
   return <dialog ref={dialogRef} dir={i18n.dir()} className="sfifa-dialog" aria-labelledby="sfifa-action-title" onCancel={event => { event.preventDefault(); dismiss(); }}>
-    <header><div><h2 id="sfifa-action-title">{t(restocking ? "sfifaStock.restockTitle" : "sfifaStock.deleteTitle")}</h2><p>{t(`sfifaStock.widths.${stock.width}`)} · <bdi dir="ltr">{stock.family}</bdi> · {stock.isUnassigned ? t("sfifaStock.unassigned") : <bdi dir="ltr">{formatSfifaCode(stock.code, stock.family)}</bdi>}</p></div><button type="button" onClick={dismiss} disabled={busy} aria-label={t("dialog.close")}><IoCloseOutline size={24} /></button></header>
+    <header><div><h2 id="sfifa-action-title">{t(restocking ? "sfifaStock.restockTitle" : "sfifaStock.deleteTitle")}</h2><p>{t(`sfifaStock.widths.${stock.width}`)} · <bdi dir="ltr">{sfifaFamilyLabel(stock.family)}</bdi> · {stock.isUnassigned ? t("sfifaStock.unassigned") : <bdi dir="ltr">{formatSfifaCode(stock.code, stock.family)}</bdi>}</p></div><button type="button" onClick={dismiss} disabled={busy} aria-label={t("dialog.close")}><IoCloseOutline size={24} /></button></header>
     <form noValidate onSubmit={submit}>
       <dl className="sfifa-balance-preview"><div><dt>{t("sfifaStock.currentBalance")}</dt><dd data-sfifa-current data-value={stock.quantity}><bdi>{number(stock.quantity)} {t("sfifaStock.unit")}</bdi></dd></div>{restocking && <div><dt>{t("sfifaStock.afterRestock")}</dt><dd data-sfifa-after data-value={after ?? ""}><bdi>{after === null ? "—" : number(after)} {t("sfifaStock.unit")}</bdi></dd></div>}</dl>
       {restocking ? <div className="sfifa-restock-input"><label htmlFor="sfifa-restock-quantity">{t("sfifaStock.addedMeters")}</label><input id="sfifa-restock-quantity" type="text" inputMode="decimal" dir="ltr" value={quantity} onChange={event => { setQuantity(event.target.value); setError(""); }} disabled={busy} required maxLength={11} aria-invalid={Boolean(error)} aria-describedby="sfifa-restock-hint" /><p id="sfifa-restock-hint">{t("sfifaStock.restockHint")}</p></div> : <p className="sfifa-delete-warning">{t("sfifaStock.deleteHint", { quantity: number(stock.quantity) })}</p>}

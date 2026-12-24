@@ -125,9 +125,9 @@ test("persisted receipt breakdown must agree with its addition and remains optio
   await new SfifaStock({ ...base, receipts: [{ ...base.receipts[0], styleMeters: { single: 1.1, double: 1.9, gradient: 0 } }] }).validate();
 });
 
-test("sfifa has exactly two widths and the three requested family labels, preserving 01", () => {
+test("sfifa has exactly two widths and the five requested family labels, preserving existing identities", () => {
   assert.deepEqual(SFIFA_STOCK_WIDTHS, ["thin", "thick"]);
-  assert.deepEqual(SFIFA_STOCK_FAMILIES.map(family => family.label), ["01 -- 30", "1426 -- 1432", "8080 -- 8097"]);
+  assert.deepEqual(SFIFA_STOCK_FAMILIES.map(family => [family.label, family.min, family.max]), [["01 -- 50", 1, 50], ["1426 -- 1476", 1426, 1476], ["8080 -- 8100", 8080, 8100], ["9900 -- 9999", 9900, 9999], ["2005 -- 2065", 2005, 2065]]);
   assert.throws(() => validateSfifaStock(input({ family: "1-30" })), error => error.fields.family === "invalidFamily");
   for (const width of SFIFA_STOCK_WIDTHS) for (const family of SFIFA_STOCK_FAMILIES) assert.equal(validateSfifaStock(input({ width, family: family.value })).family, family.value);
 });
@@ -140,15 +140,16 @@ test("quantities accept decimal commas and exact thousandths, with zero only for
   for (const quantity of [undefined, null, "", -1, true, {}, [], NaN, Infinity, "1e2", "1.0001", "0,0001", 1000001]) assert.throws(() => validateSfifaStock(input({ quantity })), /invalidStock/);
 });
 
-test("six stock combinations persist independently with trusted owner and actor identities", async t => {
+test("ten stock combinations persist their upper boundary independently with trusted owner and actor identities", async t => {
   const f = setup(t);
   for (const width of SFIFA_STOCK_WIDTHS) for (const family of SFIFA_STOCK_FAMILIES) {
-    const stock = await add(input({ width, family: family.value, idAdmin: otherOwner, createdBy: employee, receipts: [] }));
+    const stock = await add(input({ width, family: family.value, code: family.max, idAdmin: otherOwner, createdBy: employee, receipts: [] }));
     assert.equal(stock.width, width); assert.equal(stock.family, family.value); assert.equal(stock.quantity, 10);
+    assert.equal(stock.code, family.max);
     assert.equal(stock.receipts, undefined); assert.equal(stock.idAdmin, undefined); assert.equal(stock.requestId, undefined);
   }
-  assert.equal(f.records.length, 6); assert.ok(f.records.every(row => String(row.idAdmin) === owner && String(row.createdBy) === owner));
-  const listed = await (await request()).json(); assert.equal(listed.items.length, 6); assert.deepEqual(listed.permissions, moduleOperationPermissions('admin', { action: { add: true, update: true, delete: true } }, 'sfifa'));
+  assert.equal(f.records.length, 10); assert.ok(f.records.every(row => String(row.idAdmin) === owner && String(row.createdBy) === owner));
+  const listed = await (await request()).json(); assert.equal(listed.items.length, 10); assert.deepEqual(listed.permissions, moduleOperationPermissions('admin', { action: { add: true, update: true, delete: true } }, 'sfifa'));
 });
 
 test("restocking a combination increases one balance and preserves decimal precision", async t => {
@@ -265,6 +266,9 @@ test("quantity limits apply per number while a family may hold several full bala
   const f = setup(t); await add(input({ code: 12, quantity: 1000000 })); await add(input({ code: 13, quantity: 1000000 }));
   assert.equal(f.records[0].quantity, 2000000); await f.records[0].validate();
   const listed = await (await request()).json(); assert.deepEqual(sfifaStockTotals(listed.items), { total: 2000000, thick: 0, thin: 2000000 });
+  const largest = SFIFA_STOCK_FAMILIES.find(family => family.value === '9900-9999');
+  const variants = Array.from({ length: largest.max - largest.min + 1 }, (_, index) => ({ code: largest.min + index, quantity: 1000000 }));
+  await new SfifaStock({ idAdmin: owner, createdBy: owner, width: 'thin', family: largest.value, variants, unassignedQuantity: 1000000, quantity: 101000000 }).validate();
 });
 
 test("filters combine width, family and exact number, while totals include all recorded stock", () => {
@@ -302,7 +306,7 @@ test("old balances can be allocated to chosen numbers in parts without changing 
 
 test("allocation validates availability, ranges and owner scope; zero legacy balances can receive a number", async t => {
   const f = setup(t), legacy = seedLegacy(f);
-  for (const change of [{ quantity: 11 }, { code: 31 }, { quantity: 0 }]) assert.equal((await request({ suffix: `/${legacy._id}`, method: "PUT", body: { code: 12, quantity: 10, version: 0, ...change } })).status, 400);
+  for (const change of [{ quantity: 11 }, { code: 51 }, { quantity: 0 }]) assert.equal((await request({ suffix: `/${legacy._id}`, method: "PUT", body: { code: 12, quantity: 10, version: 0, ...change } })).status, 400);
   assert.equal((await request({ suffix: `/${legacy._id}`, method: "PUT", body: { code: 12, quantity: 10, version: 0 }, actor: stranger })).status, 404);
   assert.equal(f.records[0].quantity, 10); assert.equal(f.records[0].variants, undefined);
   const zero = new SfifaStock({ ...legacy.toObject(), _id: undefined, width: "thick", quantity: 0, receipts: [], __v: 0 }); f.records.push(zero);

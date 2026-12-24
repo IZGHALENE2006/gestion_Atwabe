@@ -9,6 +9,7 @@ import EmployeModel from "../BackEnd/models/EmployeModele.js";
 import TailoringWorker from "../BackEnd/models/TailoringWorker.js";
 import WorkerWork from "../BackEnd/models/WorkerWork.js";
 import SfifaStock from "../BackEnd/models/SfifaStock.js";
+import { SFIFA_STOCK_FAMILIES } from "../shared/sfifaStock.js";
 import { remainingWorkQuantity, validateWorkerWork, validateWorkerCompletion, workerWorkTotals } from "../shared/workerWork.js";
 
 const owner = "111111111111111111111111", otherOwner = "222222222222222222222222", employee = "333333333333333333333333";
@@ -81,12 +82,26 @@ const complete = (worker, work, body, actor) => request(`${workPath(worker)}/${w
 
 test("sfifa assignments validate specific family numbers and exact fractional meters", () => {
   assert.deepEqual(validateWorkerWork(input({ quantity: "2,125", sfifa: { width: "thin", family: "01-30", code: "01" } })), { productName: "Sfifa", quantity: 2.125, category: "sfifa", sfifa: { width: "thin", family: "01-30", code: 1 } });
-  for (const [family, codes] of [["01-30", [1, 30]], ["1426-1432", [1426, 1432]], ["8080-8097", [8080, 8097]]]) for (const code of codes) assert.equal(validateWorkerWork(input({ sfifa: { width: "thick", family, code } })).sfifa.code, code);
+  for (const family of SFIFA_STOCK_FAMILIES) for (const code of [family.min, family.max]) assert.equal(validateWorkerWork(input({ sfifa: { width: "thick", family: family.value, code } })).sfifa.code, code);
   for (const quantity of [0, -1, "0.0001", "1e2", true, 1000001]) assert.throws(() => validateWorkerWork(input({ quantity })), error => error.fields.quantity === "invalidMeters");
   for (const sfifa of [{}, { width: "other", family: "01-30", code: 1 }, { width: "thin", family: "1426-1432", code: 12 }]) assert.throws(() => validateWorkerWork(input({ sfifa })), /invalidWork/);
   assert.throws(() => validateWorkerCompletion({ quantity: 0.201 }, 0.2, "sfifa"), error => error.fields.quantity === "exceedsRemainingMeters");
   assert.equal(remainingWorkQuantity({ quantity: 0.3, completedQuantity: 0.1, category: "sfifa" }), 0.2);
   assert.deepEqual(workerWorkTotals([{ quantity: 0.1, completedQuantity: 0, category: "sfifa" }, { quantity: 0.2, completedQuantity: 0.1, category: "sfifa" }], "sfifa"), { quantity: 0.3, completedQuantity: 0.1, remainingQuantity: 0.2 });
+});
+
+test("all expanded and new family boundaries persist through worker assignment and production", async t => {
+  const f = setup(t);
+  for (const family of SFIFA_STOCK_FAMILIES) {
+    const work = await assign(f.worker, input({ sfifa: { width: 'thin', family: family.value, code: family.max } }));
+    const response = await complete(f.worker, work, completionBody(work, 1.125));
+    assert.equal(response.status, 201);
+    const stock = f.stocks.find(row => row.family === family.value);
+    assert.equal(stock.variants[0].code, family.max);
+    assert.equal(stock.variants[0].quantity, 1.125);
+    assert.equal(stock.production[0].sfifa.family, family.value);
+    await stock.validate();
+  }
 });
 
 test("assigning 12 m does not change stock; completing 4 m leaves 8 m and adds exactly 4 m", async t => {
@@ -181,7 +196,7 @@ test("a completion UUID already used for another stock receipt cannot credit or 
 
 test("the model rejects invalid sfifa identities, excess decimal precision and inconsistent histories", async t => {
   const f = setup(t), work = await assign(f.worker, input({ quantity: 0.3 }));
-  for (const patch of [{ sfifa: undefined }, { sfifa: { width: "thin", family: "01-30", code: 31 } }, { quantity: 0.0001 }, { completedQuantity: 0.1 }]) await assert.rejects(new WorkerWork({ ...f.records[0].toObject(), ...patch }).validate());
+  for (const patch of [{ sfifa: undefined }, { sfifa: { width: "thin", family: "01-30", code: 51 } }, { quantity: 0.0001 }, { completedQuantity: 0.1 }]) await assert.rejects(new WorkerWork({ ...f.records[0].toObject(), ...patch }).validate());
   const response = await complete(f.worker, work, completionBody(work, 0.1)); assert.equal(response.status, 201); const corrupt = new WorkerWork(f.records[0].toObject()); corrupt.completions[0].after = 0.199; await assert.rejects(corrupt.validate());
   const missingReceipt = new SfifaStock(f.stocks[0].toObject()); missingReceipt.receipts = []; await assert.rejects(missingReceipt.validate());
 });

@@ -2,7 +2,7 @@ import TailoringWorkerSfifaPicker from './TailoringWorkerSfifaPicker.jsx';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IoRefreshOutline } from 'react-icons/io5';
-import { formatSfifaCode } from '../../../shared/sfifaStock.js';
+import { formatSfifaCode, sfifaFamilyLabel } from '../../../shared/sfifaStock.js';
 import { tailoringSfifaStyle } from '../../../shared/tailoringSfifa.js';
 import { loadTailoringSfifaOptions } from './feslaApi.js';
 
@@ -23,7 +23,7 @@ export default function TailoringSfifaPicker({ token, sfifa, savedStock, index, 
   const id = key => `fesla-items-${index}-sfifa-stock-${key}`;
   const error = key => fields['sfifa.stock.' + key];
   const number = value => Number(value).toLocaleString(i18n.language === 'ar' ? 'ar-MA' : 'fr-MA', { maximumFractionDigits: 3 });
-  const label = row => `${row.code === undefined ? t('fesla.stockSfifa.unassigned') : formatSfifaCode(row.code, row.family)} · ${row.family} · ${number(row.quantity ?? 0)} ${t('sfifaStock.unit')}`;
+  const label = row => `${row.code === undefined ? t('fesla.stockSfifa.unassigned') : formatSfifaCode(row.code, row.family)} · \u2066${sfifaFamilyLabel(row.family)}\u2069 · ${number(row.quantity ?? 0)} ${t('sfifaStock.unit')}`;
   const selected = state.items.find(row => row.stockId === stock?.stockId && row.variantId === stock?.variantId);
   const retained = savedStock && stock && savedStock.stockId === stock.stockId && savedStock.variantId === stock.variantId ? savedStock : null;
   const types = [...new Set([...(selected?.styles || []), ...(retained?.meterType ? [retained.meterType] : [])])];
